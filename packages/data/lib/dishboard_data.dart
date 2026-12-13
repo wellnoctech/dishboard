@@ -2,6 +2,7 @@
 library;
 
 export 'src/access_repo.dart';
+export 'src/backup.dart';
 export 'src/catalog_repo.dart';
 export 'src/customer_repo.dart';
 export 'src/database.dart';
