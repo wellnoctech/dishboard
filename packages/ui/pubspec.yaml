@@ -1,0 +1,25 @@
+name: dishboard_ui
+description: "Screens shared by the counter and the waiter app: tables, order taking, payment."
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.0.0
+  material_ui: ^1.13.0
+  dishboard_domain: ^0.1.0
+  dishboard_hub_protocol: ^0.1.0
+
+dev_dependencies:
+  dishboard_hub: ^0.1.0
+  drift: ^2.28.0
+  dishboard_data: ^0.1.0
+  dishboard_printing: ^0.1.0
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

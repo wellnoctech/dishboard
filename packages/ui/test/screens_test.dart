@@ -1,0 +1,162 @@
+import 'package:dishboard_ui/dishboard_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/harness.dart';
+
+/// An item on the menu grid, not the same text in the bill.
+Finder menuItem(String name) =>
+    find.descendant(of: find.byType(GridView), matching: find.text(name));
+
+void main() {
+  testWidgets('tables screen lists tables as free', (tester) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+    expect(find.text('T1'), findsOneWidget);
+    expect(find.text('T2'), findsOneWidget);
+    expect(find.text('Free'), findsNWidgets(3)); // legend + two tables
+    await h.dispose(tester);
+  });
+
+  testWidgets('tapping a table opens an order; tapping items fills the bill', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    expect(find.textContaining('Table T1'), findsOneWidget);
+    expect(find.text('Tap an item to add it'), findsOneWidget);
+
+    await tester.tap(menuItem('Biryani'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Biryani'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+
+    expect(find.byKey(const Key('grand-total')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('grand-total'))).data,
+      '₹375.00',
+    );
+    expect(find.text('× 2'), findsNothing); // drafts show a stepper instead
+    expect(find.byKey(const Key('send-kot')), findsOneWidget);
+    await h.dispose(tester);
+  });
+
+  testWidgets('send KOT, bill and pay frees the table', (tester) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Biryani'));
+    await h.settle(tester);
+
+    await tester.tap(find.byKey(const Key('send-kot')));
+    await h.settle(tester);
+    expect(find.text('In kitchen'), findsOneWidget);
+    expect(find.byKey(const Key('send-kot')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('bill')));
+    await h.settle(tester);
+    expect(find.textContaining('Bill INV/'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('pay')));
+    await h.settle(tester);
+    expect(find.text('Take payment'), findsWidgets);
+    await tester.enterText(find.byKey(const Key('cash-received')), '200');
+    await tester.pump();
+    expect(find.byKey(const Key('change')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('change'))).data,
+      'Change to return: ₹20.00',
+    );
+    await tester.tap(find.text('Confirm payment'));
+    await h.settle(tester);
+
+    // back on the tables screen, table is free again
+    expect(find.text('Tables'), findsOneWidget);
+    expect(find.text('Free'), findsNWidgets(3)); // legend + two tables
+    await h.dispose(tester);
+  });
+
+  testWidgets('a waiter sees no billing buttons', (tester) async {
+    final h = await Harness.create(tester, pin: '3333');
+    await h.pump(tester, const TablesScreen());
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+    await tester.tap(find.byKey(const Key('send-kot')));
+    await h.settle(tester);
+    expect(find.byKey(const Key('bill')), findsNothing);
+    expect(find.byKey(const Key('pay')), findsNothing);
+    await h.dispose(tester);
+  });
+
+  testWidgets('search narrows the menu', (tester) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+    await tester.tap(find.text('T2'));
+    await h.settle(tester);
+    expect(menuItem('Biryani'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('menu-search')), 'tea');
+    await tester.pump();
+    expect(menuItem('Biryani'), findsNothing);
+    expect(menuItem('Tea'), findsOneWidget);
+    await h.dispose(tester);
+  });
+
+  testWidgets('phone layout shows a bottom bar that opens the bill', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen(), size: const Size(400, 800));
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+    expect(find.text('View order · not sent'), findsOneWidget);
+    await tester.tap(find.text('View order · not sent'));
+    await h.settle(tester);
+    expect(find.byKey(const Key('send-kot')), findsOneWidget);
+    expect(find.text('₹15.00'), findsWidgets);
+    await h.dispose(tester);
+  });
+
+  testWidgets('PIN pad shows an error then clears', (tester) async {
+    String? last;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PinLoginScreen(
+          title: 'Sign in',
+          onSubmit: (pin) async {
+            last = pin;
+            return pin == '1234' ? null : 'Wrong PIN';
+          },
+        ),
+      ),
+    );
+    for (final d in ['9', '9', '9', '9']) {
+      await tester.tap(find.text(d));
+    }
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    await tester.pump();
+    expect(last, '9999');
+    expect(find.text('Wrong PIN'), findsOneWidget);
+  });
+
+  test('money helpers', () {
+    expect(rupees(123450), '₹1,234.50');
+    expect(rupeesShort(18000), '₹180');
+    expect(rupeesShort(18050), '₹180.50');
+    expect(parseRupees('180.5'), 18050);
+    expect(parseRupees('abc'), 0);
+    expect(clockTime(DateTime.utc(2027, 1, 10, 6, 30)), '12:00 pm');
+    expect(clockTime(DateTime.utc(2027, 1, 10, 18, 35)), '12:05 am');
+  });
+}
