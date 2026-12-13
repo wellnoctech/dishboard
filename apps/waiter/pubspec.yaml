@@ -1,0 +1,24 @@
+name: dishboard_waiter
+description: "DishBoard waiter app: take orders and send KOTs from a phone."
+publish_to: none
+version: 0.1.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.0.0
+  dishboard_domain: ^0.1.0
+  dishboard_hub_protocol: ^0.1.0
+  material_ui: ^1.13.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

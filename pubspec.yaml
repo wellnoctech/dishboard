@@ -1,0 +1,12 @@
+name: dishboard_workspace
+description: "DishBoard monorepo root. Resolves every app and package together."
+publish_to: none
+
+environment:
+  sdk: ^3.14.3
+
+workspace:
+  - apps/counter
+  - apps/waiter
+  - packages/domain
+  - packages/hub_protocol
