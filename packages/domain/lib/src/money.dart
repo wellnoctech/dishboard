@@ -11,6 +11,9 @@ final class Money implements Comparable<Money> {
 
   static const Money zero = Money(0);
 
+  /// The smaller of two amounts.
+  static Money min(Money a, Money b) => a <= b ? a : b;
+
   final int paise;
 
   bool get isZero => paise == 0;
@@ -30,7 +33,7 @@ final class Money implements Comparable<Money> {
   /// The result is rounded to the nearest paisa, with exact halves rounded
   /// away from zero, so 5 percent of 99.90 rupees is 5.00 rupees.
   Money percentage(int basisPoints) =>
-      Money(_roundedDivision(paise * basisPoints, 10000));
+      Money(roundedDivision(paise * basisPoints, 10000));
 
   /// Splits this amount into [parts] shares that add up to exactly this
   /// amount. Leftover paise go one each to the first shares.
@@ -45,6 +48,29 @@ final class Money implements Comparable<Money> {
       for (var i = 0; i < parts; i++)
         Money(base + (i < remainder.abs() ? step : 0)),
     ];
+  }
+
+  /// Divides this amount between shares in proportion to [weights], so the
+  /// shares add up to exactly this amount. Leftover paise go one each to the
+  /// first shares with a non-zero weight.
+  List<Money> allocate(List<int> weights) {
+    if (weights.isEmpty || weights.any((w) => w < 0)) {
+      throw ArgumentError.value(weights, 'weights', 'need non-negative values');
+    }
+    final total = weights.fold<int>(0, (sum, w) => sum + w);
+    if (total == 0) {
+      throw ArgumentError.value(weights, 'weights', 'must not all be zero');
+    }
+    final absolute = paise.abs();
+    final shares = [for (final w in weights) absolute * w ~/ total];
+    var remainder = absolute - shares.fold<int>(0, (sum, s) => sum + s);
+    for (var i = 0; remainder > 0; i = (i + 1) % weights.length) {
+      if (weights[i] > 0) {
+        shares[i]++;
+        remainder--;
+      }
+    }
+    return [for (final s in shares) Money(paise.sign * s)];
   }
 
   /// Formats with Indian digit grouping, for example ₹12,34,567.50.
@@ -75,7 +101,7 @@ final class Money implements Comparable<Money> {
 
 /// Divides [numerator] by [denominator] (positive) and rounds to the nearest
 /// whole number, with exact halves rounded away from zero.
-int _roundedDivision(int numerator, int denominator) {
+int roundedDivision(int numerator, int denominator) {
   final quotient = (numerator.abs() * 2 + denominator) ~/ (2 * denominator);
   return numerator < 0 ? -quotient : quotient;
 }

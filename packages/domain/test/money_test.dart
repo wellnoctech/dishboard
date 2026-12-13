@@ -2,6 +2,7 @@ import 'package:dishboard_domain/dishboard_domain.dart';
 import 'package:test/test.dart';
 
 void main() {
+  allocateTests();
   group('construction', () {
     test('fromRupees combines rupees and paise', () {
       expect(const Money.fromRupees(12, 50).paise, 1250);
@@ -130,6 +131,30 @@ void main() {
 
     test('accepts another symbol', () {
       expect(const Money(1000).format(symbol: 'Rs.'), 'Rs.10.00');
+    });
+  });
+}
+
+void allocateTests() {
+  group('allocate', () {
+    test('splits by weight and sums exactly', () {
+      final shares = const Money(1000).allocate([1, 1, 2]);
+      expect(shares, [const Money(250), const Money(250), const Money(500)]);
+    });
+
+    test('remainder goes to first weighted shares', () {
+      final shares = const Money(100).allocate([1, 1, 1]);
+      expect(shares.fold(Money.zero, (s, m) => s + m), const Money(100));
+    });
+
+    test('zero weight gets nothing', () {
+      expect(const Money(7).allocate([0, 1]), [Money.zero, const Money(7)]);
+    });
+
+    test('rejects bad weights', () {
+      expect(() => const Money(1).allocate([]), throwsArgumentError);
+      expect(() => const Money(1).allocate([0, 0]), throwsArgumentError);
+      expect(() => const Money(1).allocate([-1, 2]), throwsArgumentError);
     });
   });
 }
