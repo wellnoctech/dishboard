@@ -1,0 +1,232 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:dishboard_domain/dishboard_domain.dart';
+import 'package:drift/drift.dart';
+
+import 'database.dart';
+import 'ids.dart';
+
+/// Staff accounts (PIN login) and paired waiter devices.
+class AccessRepo {
+  AccessRepo(this._db);
+  final HubDatabase _db;
+
+  DateTime get _now => _db.clock();
+  static final _rng = Random.secure();
+
+  static String _hashPin(String pin, String salt) {
+    List<int> digest = utf8.encode('$salt:$pin');
+    for (var i = 0; i < 4000; i++) {
+      digest = sha256.convert(digest).bytes;
+    }
+    return base64Url.encode(digest);
+  }
+
+  static String _randomHex(int bytes) => List.generate(
+    bytes,
+    (_) => _rng.nextInt(256),
+  ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+  // ---- staff ---------------------------------------------------------
+
+  Future<StaffData> addStaff({
+    required String name,
+    required Role role,
+    required String pin,
+    String? actor,
+  }) {
+    _checkPin(pin);
+    return _db.transaction(() async {
+      if (await findByPin(pin) != null) {
+        throw StateError('That PIN is already used by someone else');
+      }
+      final id = newId();
+      final salt = _randomHex(8);
+      await _db
+          .into(_db.staff)
+          .insert(
+            StaffCompanion.insert(
+              id: id,
+              name: name.trim(),
+              role: role.name,
+              pinHash: _hashPin(pin, salt),
+              pinSalt: salt,
+              createdAt: _now,
+              updatedAt: _now,
+            ),
+          );
+      final row = await getStaff(id);
+      await _db.track('staff', id, 'upsert', _safe(row!));
+      await _db.audit('staff.add', actor: actor, entity: 'staff', entityId: id);
+      return row;
+    });
+  }
+
+  Future<void> changePin(String id, String pin, {String? actor}) {
+    _checkPin(pin);
+    return _db.transaction(() async {
+      final clash = await findByPin(pin);
+      if (clash != null && clash.id != id) {
+        throw StateError('That PIN is already used by someone else');
+      }
+      final salt = _randomHex(8);
+      await (_db.update(_db.staff)..where((t) => t.id.equals(id))).write(
+        StaffCompanion(
+          pinHash: Value(_hashPin(pin, salt)),
+          pinSalt: Value(salt),
+          updatedAt: Value(_now),
+        ),
+      );
+      final row = await getStaff(id);
+      await _db.track('staff', id, 'upsert', _safe(row!));
+      await _db.audit('staff.pin', actor: actor, entity: 'staff', entityId: id);
+    });
+  }
+
+  Future<void> updateStaff(
+    String id, {
+    String? name,
+    Role? role,
+    bool? active,
+    String? actor,
+  }) {
+    return _db.transaction(() async {
+      await (_db.update(_db.staff)..where((t) => t.id.equals(id))).write(
+        StaffCompanion(
+          name: Value.absentIfNull(name?.trim()),
+          role: Value.absentIfNull(role?.name),
+          active: Value.absentIfNull(active),
+          updatedAt: Value(_now),
+        ),
+      );
+      final row = await getStaff(id);
+      await _db.track('staff', id, 'upsert', _safe(row!));
+      await _db.audit(
+        'staff.update',
+        actor: actor,
+        entity: 'staff',
+        entityId: id,
+      );
+    });
+  }
+
+  Future<StaffData?> getStaff(String id) => (_db.select(
+    _db.staff,
+  )..where((t) => t.id.equals(id) & t.deletedAt.isNull())).getSingleOrNull();
+
+  Future<List<StaffData>> listStaff({bool includeInactive = false}) {
+    final q = _db.select(_db.staff)
+      ..where((t) => t.deletedAt.isNull())
+      ..orderBy([(t) => OrderingTerm.asc(t.name)]);
+    if (!includeInactive) q.where((t) => t.active.equals(true));
+    return q.get();
+  }
+
+  /// Finds the active staff member whose PIN this is, or null.
+  Future<StaffData?> findByPin(String pin) async {
+    final all = await listStaff();
+    for (final s in all) {
+      if (_hashPin(pin, s.pinSalt) == s.pinHash) return s;
+    }
+    return null;
+  }
+
+  /// Staff data without the secret PIN hash, for the cloud and for phones.
+  static Map<String, Object?> _safe(StaffData s) {
+    final json = s.toJson()
+      ..remove('pinHash')
+      ..remove('pinSalt');
+    return json;
+  }
+
+  static void _checkPin(String pin) {
+    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
+      throw ArgumentError('PIN must be 4 to 6 digits');
+    }
+  }
+
+  // ---- devices -------------------------------------------------------
+
+  /// Pairs a new phone. Returns the secret token, which is shown once (in
+  /// the QR code) and stored only as a hash.
+  Future<({Device device, String token})> pairDevice(
+    String name, {
+    String? actor,
+  }) {
+    return _db.transaction(() async {
+      final id = newId();
+      final token = _randomHex(24);
+      await _db
+          .into(_db.devices)
+          .insert(
+            DevicesCompanion.insert(
+              id: id,
+              name: name.trim(),
+              tokenHash: _tokenHash(token),
+              createdAt: _now,
+              updatedAt: _now,
+            ),
+          );
+      final row = await getDevice(id);
+      await _db.track('devices', id, 'upsert', {
+        'id': id,
+        'name': row!.name,
+        'createdAt': row.createdAt.toIso8601String(),
+      });
+      await _db.audit(
+        'device.pair',
+        actor: actor,
+        entity: 'devices',
+        entityId: id,
+      );
+      return (device: row, token: token);
+    });
+  }
+
+  static String _tokenHash(String token) =>
+      sha256.convert(utf8.encode(token)).toString();
+
+  Future<Device?> getDevice(String id) => (_db.select(
+    _db.devices,
+  )..where((t) => t.id.equals(id) & t.deletedAt.isNull())).getSingleOrNull();
+
+  /// The device that owns [token], if it is paired and not revoked.
+  Future<Device?> authenticateDevice(String token) async {
+    final d =
+        await (_db.select(_db.devices)..where(
+              (t) =>
+                  t.tokenHash.equals(_tokenHash(token)) &
+                  t.deletedAt.isNull() &
+                  t.revokedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (d == null) return null;
+    await (_db.update(_db.devices)..where((t) => t.id.equals(d.id))).write(
+      DevicesCompanion(lastSeenAt: Value(_now)),
+    );
+    return d;
+  }
+
+  Future<void> revokeDevice(String id, {String? actor}) {
+    return _db.transaction(() async {
+      await (_db.update(_db.devices)..where((t) => t.id.equals(id))).write(
+        DevicesCompanion(revokedAt: Value(_now), updatedAt: Value(_now)),
+      );
+      await _db.track('devices', id, 'upsert', {
+        'id': id,
+        'revokedAt': _now.toIso8601String(),
+      });
+      await _db.audit(
+        'device.revoke',
+        actor: actor,
+        entity: 'devices',
+        entityId: id,
+      );
+    });
+  }
+
+  Future<List<Device>> listDevices() =>
+      (_db.select(_db.devices)..where((t) => t.deletedAt.isNull())).get();
+}

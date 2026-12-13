@@ -1,0 +1,20 @@
+name: dishboard_data
+description: "Local SQLite storage for the hub: schema, repositories and the sync outbox."
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  drift: ^2.28.0
+  sqlite3: ^3.0.0
+  dishboard_domain: ^0.1.0
+  crypto: ^3.0.6
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
+  build_runner: ^2.4.0
+  drift_dev: ^2.28.0

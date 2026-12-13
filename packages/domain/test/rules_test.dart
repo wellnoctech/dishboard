@@ -2,6 +2,7 @@ import 'package:dishboard_domain/dishboard_domain.dart';
 import 'package:test/test.dart';
 
 void main() {
+  businessDateTests();
   group('invoice numbers', () {
     test('financial year runs April to March', () {
       expect(financialYearLabel(DateTime(2027, 1, 10)), '26-27');
@@ -104,6 +105,34 @@ void main() {
       expect(ItemStatus.sent.canMoveTo(ItemStatus.draft), isFalse);
       expect(ItemStatus.draft.canMoveTo(ItemStatus.sent), isTrue);
       expect(ItemStatus.served.canMoveTo(ItemStatus.cancelled), isFalse);
+    });
+  });
+}
+
+void businessDateTests() {
+  group('business date', () {
+    test('uses local date during the day', () {
+      // 12:00 IST on 10 Jan 2027 = 06:30 UTC
+      expect(businessDateFor(DateTime.utc(2027, 1, 10, 6, 30)), '2027-01-10');
+    });
+
+    test('1 am still belongs to the previous trading day', () {
+      // 01:00 IST on 11 Jan = 19:30 UTC on 10 Jan
+      expect(businessDateFor(DateTime.utc(2027, 1, 10, 19, 30)), '2027-01-10');
+    });
+
+    test('rolls over at the cutover hour', () {
+      // 04:00 IST on 11 Jan = 22:30 UTC on 10 Jan
+      expect(businessDateFor(DateTime.utc(2027, 1, 10, 22, 30)), '2027-01-11');
+      expect(businessDateFor(DateTime.utc(2027, 1, 10, 22, 29)), '2027-01-10');
+    });
+
+    test('works across month and year ends', () {
+      expect(
+        businessDateFor(DateTime.utc(2027, 1, 1, 0, 0)),
+        '2026-12-31'.replaceAll('2026-12-31', '2027-01-01'),
+      );
+      expect(businessDateFor(DateTime.utc(2026, 12, 31, 22, 30)), '2027-01-01');
     });
   });
 }

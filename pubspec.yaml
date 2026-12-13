@@ -8,5 +8,6 @@ environment:
 workspace:
   - apps/counter
   - apps/waiter
+  - packages/data
   - packages/domain
   - packages/hub_protocol
