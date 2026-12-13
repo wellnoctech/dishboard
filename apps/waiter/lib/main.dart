@@ -1,8 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'app.dart';
+import 'src/app.dart';
 
 void main() {
-  runApp(const ProviderScope(child: WaiterApp()));
+  runApp(ProviderScope(overrides: waiterOverrides(), child: const WaiterApp()));
 }

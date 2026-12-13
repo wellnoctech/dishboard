@@ -113,17 +113,27 @@ class ErrorRetry extends StatelessWidget {
   const ErrorRetry(this.error, this.onRetry, {super.key});
   final Object error;
   final VoidCallback onRetry;
+
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.wifi_off, size: 48),
-        const SizedBox(height: 8),
-        Text('$error', textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: onRetry, child: const Text('Try again')),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final text = error is HubException ? (error as HubException).message : '$error';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_off, size: 48),
+            const SizedBox(height: 8),
+            Text(
+              text.length > 300 ? '${text.substring(0, 300)}...' : text,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+  }
 }
