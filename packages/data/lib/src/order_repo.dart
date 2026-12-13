@@ -777,7 +777,15 @@ class OrderRepo {
           status: Value(OrderStatus.billed.name),
           invoiceNo: Value(invoiceNo),
           billedAt: Value(_now),
-          billSnapshot: Value(jsonEncode(_totalsJson(totals, live))),
+          billSnapshot: Value(
+            jsonEncode(
+              _totalsJson(totals, live)
+                ..['invoiceNo'] = invoiceNo
+                ..['orderNo'] = order.orderNo
+                ..['table'] = await _tableName(order.tableId)
+                ..['billedAt'] = _now.toIso8601String(),
+            ),
+          ),
           updatedAt: Value(_now),
         ),
       );
@@ -959,6 +967,9 @@ class OrderRepo {
     }
     return o;
   }
+
+  Future<String?> _tableName(String? id) async =>
+      id == null ? null : (await _catalog.getTable(id))?.name;
 
   Future<void> _touch(String orderId) async {
     await (_db.update(_db.orders)..where((t) => t.id.equals(orderId))).write(

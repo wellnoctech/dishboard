@@ -11,3 +11,4 @@ workspace:
   - packages/data
   - packages/domain
   - packages/hub_protocol
+  - packages/printing
