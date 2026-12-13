@@ -1,0 +1,21 @@
+name: dishboard_hub_client
+description: "Talks to the counter hub over WiFi: pairing, login, orders and live events."
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  dishboard_hub_protocol: ^0.1.0
+  http: ^1.2.0
+  web_socket_channel: ^3.0.0
+
+dev_dependencies:
+  dishboard_hub: ^0.1.0
+  dishboard_data: ^0.1.0
+  dishboard_domain: ^0.1.0
+  dishboard_printing: ^0.1.0
+  lints: ^6.0.0
+  test: ^1.25.6

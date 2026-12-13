@@ -10,5 +10,7 @@ workspace:
   - apps/waiter
   - packages/data
   - packages/domain
+  - packages/hub
+  - packages/hub_client
   - packages/hub_protocol
   - packages/printing

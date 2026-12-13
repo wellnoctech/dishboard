@@ -1,0 +1,23 @@
+name: dishboard_hub
+description: "The counter hub: permission-checked operations, sessions and the local HTTP and WebSocket server."
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  dishboard_data: ^0.1.0
+  dishboard_domain: ^0.1.0
+  dishboard_hub_protocol: ^0.1.0
+  dishboard_printing: ^0.1.0
+  shelf: ^1.4.0
+  shelf_router: ^1.1.4
+  shelf_web_socket: ^3.0.0
+  web_socket_channel: ^3.0.0
+  drift: ^2.28.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
