@@ -1,0 +1,30 @@
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Dart and Flutter
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+pubspec.lock.bak
+
+# Local secrets and environment
+.env
+.env.*
+!.env.example
+**/*.keystore
+**/key.properties
+supabase/.temp/
+supabase/.branches/
+
+# Local databases and backups
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
