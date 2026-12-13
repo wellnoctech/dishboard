@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('first run: set up, sample menu, Back Office opens', (tester) async {
+  testWidgets('first run: set up, sample menu, Back Office opens', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -28,22 +30,28 @@ void main() {
     Future<void> settle() async {
       for (var i = 0; i < 10; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 30)));
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
         await tester.pump(const Duration(milliseconds: 60));
       }
     }
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        ...sessionOverrides(),
-        runtimeProvider.overrideWith((ref) => rt),
-      ],
-      child: const CounterApp(),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...sessionOverrides(),
+          runtimeProvider.overrideWith((ref) => rt),
+        ],
+        child: const CounterApp(),
+      ),
+    );
     await settle();
 
     expect(find.text('Welcome to DishBoard'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('setup-restaurant')), 'Meelad Restaurant');
+    await tester.enterText(
+      find.byKey(const Key('setup-restaurant')),
+      'Meelad Restaurant',
+    );
     await tester.enterText(find.byKey(const Key('setup-owner')), 'Owner');
     await tester.enterText(find.byKey(const Key('setup-pin')), '1234');
     await tester.tap(find.byType(CheckboxListTile));

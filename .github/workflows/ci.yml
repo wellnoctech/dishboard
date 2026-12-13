@@ -20,18 +20,18 @@ jobs:
         run: dart format --output=none --set-exit-if-changed .
       - name: Analyze
         run: flutter analyze
-      - name: Test domain
-        run: dart test
-        working-directory: packages/domain
-      - name: Test hub protocol
-        run: dart test
-        working-directory: packages/hub_protocol
-      - name: Test counter app
-        run: flutter test
-        working-directory: apps/counter
-      - name: Test waiter app
-        run: flutter test
-        working-directory: apps/waiter
+      - name: Test Dart packages
+        run: |
+          for pkg in domain data printing sync hub_protocol hub hub_client; do
+            echo "== $pkg"
+            (cd packages/$pkg && dart test) || exit 1
+          done
+      - name: Test Flutter packages and apps
+        run: |
+          for dir in packages/ui apps/counter apps/waiter; do
+            echo "== $dir"
+            (cd $dir && flutter test) || exit 1
+          done
 
   build-windows:
     runs-on: windows-latest

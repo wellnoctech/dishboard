@@ -4,8 +4,9 @@ The cloud side of DishBoard: accounts and login, the replica of each restaurant'
 
 ## Status
 
-- Project: to be created (name `dishboard`). Record the project reference and region here once it exists, never the keys.
-- Migrations: none yet. The first migration (businesses, outlets, memberships and row-level security) lands in Phase 1.
+- Project reference: `xhiahqajthqwobeckrwj` (organisation DishBoard, region South Asia / Mumbai, `ap-south-1`). No keys are recorded in this repository.
+- Migration `migrations/0001_init.sql` defines `restaurants`, `members` and a generic `records` replica table with membership-based row-level security, plus a `daily_sales` view. It has **not been applied yet**. Apply it in the SQL editor, then create the owner account and fill the Cloud screen in Back Office.
+- A dedicated security phase (policy tests, key handling, rate limits) comes after the features.
 
 ## Rules
 

@@ -10,12 +10,18 @@ The counter PC is the live hub. Waiter phones connect to it over the restaurant 
 | --- | --- |
 | `apps/counter` | Windows app: POS, Back Office and the hub server (macOS runner kept for development) |
 | `apps/waiter` | Android waiter app |
-| `packages/domain` | Pure Dart: money, tax, order rules, state machines |
-| `packages/hub_protocol` | Request, response and event types shared by phone and PC |
-| `supabase/` | Cloud project notes, migrations and policies |
-| `docs/` | Master plan, decision records, runbooks |
+| `packages/domain` | Pure Dart: money, tax, order rules, permissions |
+| `packages/data` | SQLite database (Drift) and the repositories that own every business rule |
+| `packages/hub_protocol` | Request, response and event types, `HubApi`, pairing and discovery |
+| `packages/hub` | The hub: permission-checked API, HTTP and WebSocket server |
+| `packages/hub_client` | Phone side of the hub API (HTTP with retries, live events) |
+| `packages/printing` | ESC/POS builder, receipts and the durable print queue |
+| `packages/sync` | Outbox uploader to Supabase |
+| `packages/ui` | Screens shared by counter and waiter: tables, order, payment, PIN |
+| `supabase/` | Cloud project notes and migrations |
+| `docs/` | Master plan and decision records |
 
-More packages (`data`, `printing`, `sync`, `ui_kit`) are added when a phase needs them. See [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).
+See [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).
 
 ## Getting started
 
@@ -24,12 +30,21 @@ Requires Flutter 3.50 stable (Dart 3.14) or newer. Material widgets come from th
 ```bash
 flutter pub get          # resolves the whole workspace from the repo root
 flutter analyze
-(cd packages/domain && dart test)
-(cd packages/hub_protocol && dart test)
-(cd apps/counter && flutter test)
+for p in domain data printing sync hub_protocol hub hub_client; do (cd packages/$p && dart test); done
+for d in packages/ui apps/counter apps/waiter; do (cd $d && flutter test); done
 cd apps/counter && flutter run -d macos     # or -d windows on a Windows machine
 cd apps/waiter && flutter run               # Android device or emulator
 ```
+
+After changing a Drift table in `packages/data`, regenerate with
+`dart run build_runner build --delete-conflicting-outputs` inside that package. The generated file is committed.
+
+## Using it
+
+1. Run the counter app. The first launch asks for the restaurant name and an owner PIN, and can load a sample menu.
+2. Back Office: menu, floors and tables, printers, staff, billing and tax, cloud copy.
+3. Back Office > Waiter phones shows a QR code. In the waiter app tap Scan QR, then sign in with a PIN.
+4. Printers are plain LAN thermal printers on port 9100. Use Test print to check each one.
 
 ## Working agreements
 

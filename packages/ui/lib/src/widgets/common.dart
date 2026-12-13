@@ -116,7 +116,9 @@ class ErrorRetry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = error is HubException ? (error as HubException).message : '$error';
+    final text = error is HubException
+        ? (error as HubException).message
+        : '$error';
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
