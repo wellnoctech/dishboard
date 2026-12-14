@@ -43,8 +43,10 @@ class _CloudScreenState extends ConsumerState<CloudScreen> {
     final s = rt.sync == null ? null : await rt.sync!.status();
     if (!mounted) return;
     setState(() {
-      _status = s == null
-          ? 'Cloud copy is off. Fill in the details below to switch it on.'
+      _status = rt.cloudError != null
+          ? 'Could not connect: ${rt.cloudError}'
+          : s == null
+          ? 'Cloud copy is off. Enter the cloud account email and password to switch it on.'
           : s.healthy
           ? 'Working. ${s.pending} change(s) waiting to upload.'
           : 'Waiting for internet. ${s.pending} change(s) queued. ${s.lastError ?? ''}';

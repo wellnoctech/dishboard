@@ -7,7 +7,10 @@ import 'package:dishboard_hub_protocol/discovery.dart';
 import 'package:dishboard_hub_protocol/dishboard_hub_protocol.dart';
 import 'package:dishboard_sync/dishboard_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'package:path_provider/path_provider.dart';
+
+import 'cloud_defaults.dart';
 
 /// Everything that runs behind the counter screens: the database, the hub
 /// server phones connect to, discovery, the print queue, cloud sync and the
@@ -69,39 +72,63 @@ class CounterRuntime {
       BackupService(hub.db).dailyBackup(Directory('${dataDir.path}/backups'));
 
   static const cloudKeys = [
-    'cloud.url',
-    'cloud.anonKey',
     'cloud.email',
     'cloud.password',
     'cloud.restaurantId',
   ];
 
-  /// Starts or stops cloud sync from the saved cloud settings.
+  /// Why cloud copy is not running or failing, for the Cloud screen.
+  String? cloudError;
+
+  /// Starts or stops cloud sync from the saved cloud settings. Only the
+  /// owner's email and password are needed; the rest has defaults and the
+  /// restaurant is created in the cloud on first use.
   Future<void> configureSync() async {
     sync?.stop();
     sync = null;
-    final v = <String, String>{
-      for (final k in cloudKeys) k: await hub.settings.getRaw(k) ?? '',
-    };
-    if (v.values.any((e) => e.isEmpty)) return;
+    cloudError = null;
+    final s = hub.settings;
+    final email = await s.getRaw('cloud.email') ?? '';
+    final password = await s.getRaw('cloud.password') ?? '';
+    if (email.isEmpty || password.isEmpty) return;
+    final url = _orDefault(await s.getRaw('cloud.url'), defaultCloudUrl);
+    final key = _orDefault(await s.getRaw('cloud.anonKey'), defaultCloudKey);
     final auth = SupabaseAuth(
-      url: v['cloud.url']!,
-      anonKey: v['cloud.anonKey']!,
-      email: v['cloud.email']!,
-      password: v['cloud.password']!,
+      url: url,
+      anonKey: key,
+      email: email,
+      password: password,
     );
+    var restaurantId = await s.getRaw('cloud.restaurantId') ?? '';
+    if (restaurantId.isEmpty) {
+      try {
+        restaurantId = await registerRestaurant(
+          url: url,
+          anonKey: key,
+          auth: auth,
+          name: (await s.load()).restaurantName,
+        );
+        await s.setRaw('cloud.restaurantId', restaurantId);
+      } on Object catch (e) {
+        cloudError = '$e';
+        return;
+      }
+    }
     final worker = SyncWorker(
       db: hub.db,
       sink: SupabaseSink(
-        url: v['cloud.url']!,
-        anonKey: v['cloud.anonKey']!,
-        restaurantId: v['cloud.restaurantId']!,
+        url: url,
+        anonKey: key,
+        restaurantId: restaurantId,
         auth: auth,
       ),
     );
     worker.start();
     sync = worker;
   }
+
+  static String _orDefault(String? v, String d) =>
+      (v == null || v.trim().isEmpty) ? d : v.trim();
 
   /// A LAN address phones can reach, preferring ordinary home/office ranges.
   Future<String?> lanAddress() async {

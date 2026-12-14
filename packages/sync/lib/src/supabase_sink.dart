@@ -59,6 +59,34 @@ class SupabaseAuth {
   }
 }
 
+/// Creates (or finds) the signed-in owner's restaurant in the cloud and
+/// returns its id. Safe to call again: the same name gives the same id.
+Future<String> registerRestaurant({
+  required String url,
+  required String anonKey,
+  required SupabaseAuth auth,
+  required String name,
+  http.Client? client,
+}) async {
+  final c = client ?? http.Client();
+  final token = await auth.accessToken();
+  final res = await c.post(
+    Uri.parse('$url/rest/v1/rpc/register_restaurant'),
+    headers: {
+      'apikey': anonKey,
+      'authorization': 'Bearer $token',
+      'content-type': 'application/json',
+    },
+    body: jsonEncode({'restaurant_name': name}),
+  );
+  if (res.statusCode != 200) {
+    throw Exception(
+      'Could not set up the cloud restaurant (${res.statusCode}): ${res.body}',
+    );
+  }
+  return jsonDecode(res.body) as String;
+}
+
 /// Uploads changes to the `records` table through Supabase's REST API.
 class SupabaseSink implements RemoteSink {
   SupabaseSink({
