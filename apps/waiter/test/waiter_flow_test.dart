@@ -61,10 +61,11 @@ void main() {
     await settle();
     expect(find.text('Connect to the counter'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('code')));
     await tester.enterText(find.byKey(const Key('code')), code);
     final port = server.port;
-    await tester.tap(find.byType(TextField).at(2)); // port field
-    await tester.enterText(find.byType(TextField).at(2), '$port');
+    await tester.ensureVisible(find.byKey(const Key('port')));
+    await tester.enterText(find.byKey(const Key('port')), '$port');
     await tester.tap(find.byKey(const Key('pair')));
     await settle();
 

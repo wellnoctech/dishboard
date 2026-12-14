@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'runtime.dart';
 import 'setup_screen.dart';
 import 'shell.dart';
+import 'switch_business.dart';
 
 /// Root widget of the counter app.
 class CounterApp extends StatelessWidget {
@@ -40,13 +41,13 @@ class _Gate extends ConsumerWidget {
           () => ref.invalidate(runtimeProvider),
         ),
       ),
-      data: (rt) => _SignedIn(rt),
+      data: (rt) => _SignedIn(rt, key: ValueKey(rt)),
     );
   }
 }
 
 class _SignedIn extends ConsumerStatefulWidget {
-  const _SignedIn(this.rt);
+  const _SignedIn(this.rt, {super.key});
   final CounterRuntime rt;
   @override
   ConsumerState<_SignedIn> createState() => _SignedInState();
@@ -54,6 +55,7 @@ class _SignedIn extends ConsumerStatefulWidget {
 
 class _SignedInState extends ConsumerState<_SignedIn> {
   bool? _hasStaff;
+  String _restaurantName = 'DishBoard';
 
   @override
   void initState() {
@@ -63,7 +65,13 @@ class _SignedInState extends ConsumerState<_SignedIn> {
 
   Future<void> _check() async {
     final staff = await widget.rt.hub.access.listStaff(includeInactive: true);
-    if (mounted) setState(() => _hasStaff = staff.isNotEmpty);
+    final name = (await widget.rt.hub.settings.load()).restaurantName;
+    if (mounted) {
+      setState(() {
+        _hasStaff = staff.isNotEmpty;
+        if (staff.isNotEmpty) _restaurantName = name;
+      });
+    }
   }
 
   @override
@@ -74,7 +82,7 @@ class _SignedInState extends ConsumerState<_SignedIn> {
     }
     if (!_hasStaff!) {
       return SetupScreen(
-        hub: widget.rt.hub,
+        runtime: widget.rt,
         onDone: (api) {
           ref.read(sessionProvider.notifier).signIn(api);
           setState(() => _hasStaff = true);
@@ -83,8 +91,13 @@ class _SignedInState extends ConsumerState<_SignedIn> {
     }
     if (session == null) {
       return PinLoginScreen(
-        title: 'DishBoard',
+        title: _restaurantName,
         subtitle: 'Enter your PIN',
+        footer: TextButton(
+          key: const Key('switch-business'),
+          onPressed: () => switchBusinessWithOwnerPin(context, ref),
+          child: const Text('Not this restaurant? Switch business'),
+        ),
         onSubmit: (pin) async {
           try {
             final api = await widget.rt.hub.loginWithPin(pin);

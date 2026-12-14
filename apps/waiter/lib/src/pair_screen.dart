@@ -23,6 +23,7 @@ class _PairScreenState extends ConsumerState<PairScreen> {
   final _name = TextEditingController(text: 'Waiter phone');
   bool _scanning = false;
   bool _busy = false;
+  bool _manualOpen = false;
   String? _error;
   List<DiscoveredHub> _found = [];
 
@@ -176,6 +177,8 @@ class _PairScreenState extends ConsumerState<PairScreen> {
                 const SizedBox(height: 20),
                 ExpansionTile(
                   title: const Text('Enter the code by hand'),
+                  initiallyExpanded: _manualOpen,
+                  onExpansionChanged: (v) => _manualOpen = v,
                   tilePadding: EdgeInsets.zero,
                   children: [
                     TextField(
@@ -188,6 +191,7 @@ class _PairScreenState extends ConsumerState<PairScreen> {
                     ),
                     const SizedBox(height: 8),
                     TextField(
+                      key: const Key('port'),
                       controller: _port,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(labelText: 'Port'),

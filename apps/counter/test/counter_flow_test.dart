@@ -14,15 +14,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
 
-    late CounterRuntime rt;
     late Directory dir;
     await tester.runAsync(() async {
       dir = Directory.systemTemp.createTempSync('dishboard_counter_test');
-      rt = await CounterRuntime.start(dir: dir, port: 0);
     });
     addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
       await tester.runAsync(() async {
-        await rt.stop();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
         dir.deleteSync(recursive: true);
       });
     });
@@ -40,7 +39,11 @@ void main() {
       ProviderScope(
         overrides: [
           ...sessionOverrides(),
-          runtimeProvider.overrideWith((ref) => rt),
+          runtimeProvider.overrideWith((ref) async {
+            final rt = await CounterRuntime.start(dir: dir, port: 0);
+            ref.onDispose(rt.stop);
+            return rt;
+          }),
         ],
         child: const CounterApp(),
       ),
@@ -48,6 +51,15 @@ void main() {
     await settle();
 
     expect(find.text('Welcome to DishBoard'), findsOneWidget);
+
+    // Creating an account needs a valid email and password first.
+    await tester.tap(find.byKey(const Key('setup-create')));
+    await settle();
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+
+    await tester.tap(find.text('No cloud'));
+    await settle();
+    expect(find.byKey(const Key('setup-email')), findsNothing);
     await tester.enterText(
       find.byKey(const Key('setup-restaurant')),
       'Meelad Restaurant',
@@ -69,5 +81,22 @@ void main() {
     await settle();
     expect(find.text('Biryani'), findsWidgets);
     expect(find.text('Chicken Biryani'), findsOneWidget);
+
+    // Switch business: confirm, and the welcome screen returns with the old
+    // database archived rather than deleted.
+    await tester.pageBack(); // leave the menu screen
+    await settle();
+    await tester.tap(find.byKey(const Key('bo-Cloud and backups')));
+    await settle();
+    await tester.ensureVisible(find.byKey(const Key('switch-business-button')));
+    await tester.tap(find.byKey(const Key('switch-business-button')));
+    await settle();
+    await tester.tap(find.text('Switch business').last);
+    await settle();
+    await settle();
+    expect(find.text('Welcome to DishBoard'), findsOneWidget);
+    final archived = Directory('${dir.path}/archive');
+    expect(archived.existsSync(), isTrue);
+    expect(archived.listSync().length, 1);
   });
 }

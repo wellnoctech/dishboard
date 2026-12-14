@@ -29,6 +29,7 @@ Future<String?> askText(
   String confirmLabel = 'OK',
   bool required = false,
   TextInputType? keyboard,
+  bool obscure = false,
 }) {
   final controller = TextEditingController(text: initial);
   return showDialog<String>(
@@ -39,6 +40,7 @@ Future<String?> askText(
         controller: controller,
         autofocus: true,
         keyboardType: keyboard,
+        obscureText: obscure,
         decoration: InputDecoration(hintText: hint),
         onSubmitted: (v) => Navigator.pop(ctx, v),
       ),

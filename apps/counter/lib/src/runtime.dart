@@ -8,6 +8,7 @@ import 'package:dishboard_hub_protocol/dishboard_hub_protocol.dart';
 import 'package:dishboard_sync/dishboard_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'cloud_defaults.dart';
@@ -130,6 +131,73 @@ class CounterRuntime {
   static String _orDefault(String? v, String d) =>
       (v == null || v.trim().isEmpty) ? d : v.trim();
 
+  /// Takes this computer off the current business: stops everything and moves
+  /// the database aside into `archive/`. Nothing is deleted, so the data can
+  /// be put back by hand if this was a mistake.
+  Future<File?> archiveAndReset() async {
+    await stop();
+    final db = File('${dataDir.path}/dishboard.sqlite');
+    if (!db.existsSync()) return null;
+    final archive = Directory('${dataDir.path}/archive')
+      ..createSync(recursive: true);
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
+    final moved = await db.rename('${archive.path}/dishboard-$stamp.sqlite');
+    for (final ext in const ['-wal', '-shm']) {
+      final f = File('${db.path}$ext');
+      if (f.existsSync()) await f.delete();
+    }
+    return moved;
+  }
+
+  /// Checks (or creates) a cloud account without saving anything.
+  /// Returns a message to show the owner, or null when it worked.
+  static Future<String?> verifyCloudAccount(
+    String email,
+    String password, {
+    required bool create,
+    http.Client? client,
+  }) async {
+    final accounts = CloudAccounts(
+      url: defaultCloudUrl,
+      anonKey: defaultCloudKey,
+      client: client,
+    );
+    try {
+      if (create) {
+        await accounts.signUp(email, password);
+      } else {
+        await accounts.signIn(email, password);
+      }
+      return null;
+    } on CloudException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Saves the cloud login and starts uploading. Returns a message when the
+  /// restaurant could not be registered in the cloud.
+  Future<String?> saveCloudLogin(String email, String password) async {
+    await hub.settings.setRaw('cloud.email', email.trim());
+    await hub.settings.setRaw('cloud.password', password);
+    await hub.settings.setRaw('cloud.restaurantId', '');
+    await configureSync();
+    return cloudError;
+  }
+
+  /// Forgets the cloud login and stops uploading. Local data is untouched.
+  Future<void> signOutOfCloud() async {
+    sync?.stop();
+    sync = null;
+    cloudError = null;
+    for (final k in cloudKeys) {
+      await hub.settings.setRaw(k, '');
+    }
+  }
+
   /// A LAN address phones can reach, preferring ordinary home/office ranges.
   Future<String?> lanAddress() async {
     final all = await NetworkInterface.list(
@@ -144,7 +212,11 @@ class CounterRuntime {
     return addrs.firstOrNull;
   }
 
+  bool _stopped = false;
+
   Future<void> stop() async {
+    if (_stopped) return;
+    _stopped = true;
     _backupTimer?.cancel();
     sync?.stop();
     discovery?.stop();
@@ -164,6 +236,8 @@ class SessionNotifier extends Notifier<LocalHubApi?> {
   @override
   LocalHubApi? build() => null;
   void signIn(LocalHubApi api) => state = api;
+  void clear() => state = null;
+
   void signOut() {
     final s = state;
     if (s != null) {

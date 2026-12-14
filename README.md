@@ -41,8 +41,8 @@ After changing a Drift table in `packages/data`, regenerate with
 
 ## Using it
 
-1. Run the counter app. The first launch asks for the restaurant name and an owner PIN, and can load a sample menu.
-2. Back Office: menu, floors and tables, printers, staff, billing and tax, cloud copy.
+1. Run the counter app. The first launch offers **New account** (email and password, creates the cloud account and restaurant), **I have an account**, or **No cloud**. It then asks for the restaurant name and an owner PIN, and can load a sample menu.
+2. Back Office: menu, floors and tables, printers, staff, billing and tax, cloud copy and **Switch business** (archives this restaurant so the computer can be used for another account).
 3. Back Office > Waiter phones shows a QR code. In the waiter app tap Scan QR, then sign in with a PIN.
 4. Printers are plain LAN thermal printers on port 9100. Use Test print to check each one.
 

@@ -4,6 +4,100 @@ import 'package:http/http.dart' as http;
 
 import 'sync_worker.dart';
 
+/// A cloud problem with a message that can be shown to the restaurant owner.
+class CloudException implements Exception {
+  CloudException(this.message, {this.code});
+  final String message;
+  final String? code;
+  @override
+  String toString() => message;
+}
+
+String _friendly(int status, String body) {
+  String? code, msg;
+  try {
+    final j = jsonDecode(body);
+    if (j is Map) {
+      code = (j['error_code'] ?? j['code'])?.toString();
+      msg = (j['msg'] ?? j['message'] ?? j['error_description'])?.toString();
+    }
+  } catch (_) {}
+  switch (code) {
+    case 'invalid_credentials':
+      return 'Wrong email or password';
+    case 'user_already_exists':
+    case 'email_exists':
+      return 'This email already has an account. Choose "I already have an account".';
+    case 'weak_password':
+      return 'Choose a stronger password (at least 6 characters)';
+    case 'validation_failed':
+    case 'email_address_invalid':
+      return 'Enter a valid email address';
+    case 'over_request_rate_limit':
+    case 'over_email_send_rate_limit':
+      return 'Too many attempts. Wait a few minutes and try again';
+    case 'signup_disabled':
+      return 'New accounts are switched off for this project';
+  }
+  return msg ?? 'The cloud answered with an error ($status)';
+}
+
+/// Creating and checking cloud accounts.
+class CloudAccounts {
+  CloudAccounts({required this.url, required this.anonKey, http.Client? client})
+    : _client = client ?? http.Client();
+  final String url;
+  final String anonKey;
+  final http.Client _client;
+
+  Future<http.Response> _post(String path, Map<String, Object?> body) async {
+    try {
+      return await _client
+          .post(
+            Uri.parse('$url$path'),
+            headers: {'apikey': anonKey, 'content-type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 15));
+    } on Object {
+      throw CloudException(
+        'Cannot reach the internet. Check the connection, or set up without cloud copy for now.',
+        code: 'network',
+      );
+    }
+  }
+
+  /// Creates a new account. Needs "Confirm email" switched off in Supabase.
+  Future<void> signUp(String email, String password) async {
+    final r = await _post('/auth/v1/signup', {
+      'email': email,
+      'password': password,
+    });
+    if (r.statusCode >= 300) {
+      throw CloudException(_friendly(r.statusCode, r.body));
+    }
+    final j = jsonDecode(r.body);
+    // Without a session the project still wants the email confirmed.
+    if (j is Map && j['access_token'] == null) {
+      throw CloudException(
+        'The account needs email confirmation, which is not switched off yet',
+        code: 'confirm_email',
+      );
+    }
+  }
+
+  /// Checks an email and password. Throws [CloudException] when wrong.
+  Future<void> signIn(String email, String password) async {
+    final r = await _post('/auth/v1/token?grant_type=password', {
+      'email': email,
+      'password': password,
+    });
+    if (r.statusCode != 200) {
+      throw CloudException(_friendly(r.statusCode, r.body));
+    }
+  }
+}
+
 /// Signs in to Supabase with email and password and keeps the access token
 /// fresh. The hub signs in as the restaurant owner's cloud account.
 class SupabaseAuth {
@@ -49,7 +143,7 @@ class SupabaseAuth {
       body: jsonEncode(body),
     );
     if (r.statusCode != 200) {
-      throw Exception('Cloud sign in failed (${r.statusCode})');
+      throw CloudException(_friendly(r.statusCode, r.body));
     }
     final j = jsonDecode(r.body) as Map<String, Object?>;
     _token = j['access_token'] as String;

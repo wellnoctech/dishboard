@@ -9,11 +9,15 @@ class PinLoginScreen extends StatefulWidget {
     required this.onSubmit,
     this.subtitle,
     this.maxLength = 6,
+    this.footer,
   });
 
   final String title;
   final String? subtitle;
   final int maxLength;
+
+  /// Optional extra at the bottom, such as a link to switch business.
+  final Widget? footer;
   final Future<String?> Function(String pin) onSubmit;
 
   @override
@@ -108,6 +112,10 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
                   _key('0', () => _press('0')),
                   _key('OK', _submit, primary: true, label: 'Sign in'),
                 ]),
+                if (widget.footer != null) ...[
+                  const SizedBox(height: 16),
+                  widget.footer!,
+                ],
               ],
             ),
           ),
