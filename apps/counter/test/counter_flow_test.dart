@@ -82,6 +82,24 @@ void main() {
     expect(find.text('Biryani'), findsWidgets);
     expect(find.text('Chicken Biryani'), findsOneWidget);
 
+    // A USB / installed printer can be added next to the LAN ones.
+    await tester.pageBack(); // leave the menu screen
+    await settle();
+    await tester.tap(find.byKey(const Key('bo-Printers')));
+    await settle();
+    await tester.tap(find.byKey(const Key('add-printer')));
+    await settle();
+    await tester.enterText(
+      find.byKey(const Key('printer-name')),
+      'Kitchen USB',
+    );
+    await tester.tap(find.text('USB / installed'));
+    await settle();
+    await tester.enterText(find.byKey(const Key('printer-queue')), 'POS-80');
+    await tester.tap(find.byKey(const Key('printer-save')));
+    await settle();
+    expect(find.textContaining('USB / installed: POS-80'), findsOneWidget);
+
     // Switch business: confirm, and the welcome screen returns with the old
     // database archived rather than deleted.
     await tester.pageBack(); // leave the menu screen

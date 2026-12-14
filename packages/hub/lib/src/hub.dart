@@ -36,7 +36,7 @@ class Hub {
     orders = OrderRepo(db, catalog, settings);
     printWorker = PrintWorker(
       db: db,
-      transport: transport ?? const TcpPrinterTransport(),
+      transport: transport ?? const RoutingPrinterTransport(),
     );
   }
 

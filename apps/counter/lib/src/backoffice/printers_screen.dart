@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dishboard_data/dishboard_data.dart';
+import 'package:dishboard_printing/dishboard_printing.dart';
 import 'package:dishboard_ui/dishboard_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,10 +50,22 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
 
   Future<void> _edit([Printer? p]) async {
     final name = TextEditingController(text: p?.name);
-    final host = TextEditingController(text: p?.host);
+    final isSystem = p != null && isSystemAddress(p.host);
+    final host = TextEditingController(text: isSystem ? '' : p?.host);
+    final queue = TextEditingController(
+      text: isSystem ? systemQueueName(p.host) : '',
+    );
+    var usb = isSystem;
+    var installed = <String>[];
+    var loadedInstalled = false;
     final port = TextEditingController(text: '${p?.port ?? 9100}');
     String purpose = p?.purpose ?? 'kitchen';
     int width = p?.paperWidthMm ?? 80;
+    if (usb) {
+      loadedInstalled = true;
+      installed = await listSystemPrinters();
+      if (!mounted) return;
+    }
     String? error;
     final ok = await showDialog<bool>(
       context: context,
@@ -73,22 +86,79 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  key: const Key('printer-host'),
-                  controller: host,
-                  decoration: const InputDecoration(
-                    labelText: 'IP address',
-                    hintText: '192.168.1.51',
-                    helperText:
-                        'Print the printer self-test slip to see its IP',
-                  ),
+                SegmentedButton<bool>(
+                  key: const Key('printer-connection'),
+                  segments: const [
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.wifi),
+                      label: Text('Network (LAN)'),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.usb),
+                      label: Text('USB / installed'),
+                    ),
+                  ],
+                  selected: {usb},
+                  onSelectionChanged: (s) {
+                    set(() => usb = s.first);
+                    if (usb && !loadedInstalled) {
+                      loadedInstalled = true;
+                      listSystemPrinters().then((l) {
+                        if (ctx.mounted) set(() => installed = l);
+                      });
+                    }
+                  },
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: port,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Port'),
-                ),
+                if (!usb) ...[
+                  TextField(
+                    key: const Key('printer-host'),
+                    controller: host,
+                    decoration: const InputDecoration(
+                      labelText: 'IP address',
+                      hintText: '192.168.1.51',
+                      helperText:
+                          'Print the printer self-test slip to see its IP',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: port,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Port'),
+                  ),
+                ] else ...[
+                  if (installed.isNotEmpty)
+                    DropdownButtonFormField<String>(
+                      key: const Key('printer-installed'),
+                      initialValue: installed.contains(queue.text)
+                          ? queue.text
+                          : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Printers on this computer',
+                      ),
+                      items: [
+                        for (final n in installed)
+                          DropdownMenuItem(value: n, child: Text(n)),
+                      ],
+                      onChanged: (v) => set(() => queue.text = v ?? ''),
+                    ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('printer-queue'),
+                    controller: queue,
+                    decoration: const InputDecoration(
+                      labelText: 'Printer name',
+                      helperText:
+                          'Install the printer in Windows first (a Generic / '
+                          'Text Only driver is fine), then pick or type its name '
+                          'exactly as Windows shows it',
+                      helperMaxLines: 3,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 SegmentedButton<String>(
                   segments: const [
@@ -129,8 +199,13 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
             FilledButton(
               key: const Key('printer-save'),
               onPressed: () {
-                if (name.text.trim().isEmpty || host.text.trim().isEmpty) {
-                  set(() => error = 'Enter a name and the IP address');
+                final address = usb ? queue.text.trim() : host.text.trim();
+                if (name.text.trim().isEmpty || address.isEmpty) {
+                  set(
+                    () => error = usb
+                        ? 'Enter a name and choose the printer'
+                        : 'Enter a name and the IP address',
+                  );
                   return;
                 }
                 Navigator.pop(ctx, true);
@@ -143,10 +218,11 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
     );
     if (ok != true) return;
     final repo = ref.read(hubProvider).catalog;
+    final address = usb ? systemAddress(queue.text.trim()) : host.text.trim();
     if (p == null) {
       await repo.addPrinter(
         name: name.text,
-        host: host.text,
+        host: address,
         purpose: purpose,
         port: int.tryParse(port.text) ?? 9100,
         paperWidthMm: width,
@@ -155,7 +231,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
       await repo.updatePrinter(
         p.id,
         name: name.text,
-        host: host.text,
+        host: address,
         port: int.tryParse(port.text) ?? 9100,
         paperWidthMm: width,
       );
@@ -216,7 +292,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
               ),
               title: Text(p.name),
               subtitle: Text(
-                '${p.purpose == 'kitchen' ? 'Kitchen' : 'Bill'} · ${p.host}:${p.port} · ${p.paperWidthMm} mm',
+                '${p.purpose == 'kitchen' ? 'Kitchen' : 'Bill'} · ${isSystemAddress(p.host) ? 'USB / installed: ${systemQueueName(p.host)}' : '${p.host}:${p.port}'} · ${p.paperWidthMm} mm',
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,

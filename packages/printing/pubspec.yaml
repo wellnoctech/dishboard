@@ -11,6 +11,8 @@ dependencies:
   dishboard_data: ^0.1.0
   dishboard_domain: ^0.1.0
   drift: ^2.28.0
+  ffi: ^2.1.0
+  win32: ^5.10.0
 
 dev_dependencies:
   lints: ^6.0.0
