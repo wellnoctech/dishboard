@@ -387,17 +387,21 @@ class LocalHubApi implements HubApi {
     _need(Permission.takeOrders);
     return [
       for (final c in await _hub.customers.search(query))
-        CustomerDto(c.id, c.name, c.phone),
+        CustomerDto(c.id, c.name, c.phone, c.place),
     ];
   }
 
   @override
-  Future<CustomerDto> addCustomer(String name, {String? phone}) {
+  Future<CustomerDto> addCustomer(String name, {String? phone, String? place}) {
     _need(Permission.manageCustomers);
     return _run(() async {
       try {
-        final c = await _hub.customers.add(name: name, phone: phone);
-        return CustomerDto(c.id, c.name, c.phone);
+        final c = await _hub.customers.add(
+          name: name,
+          phone: phone,
+          place: place,
+        );
+        return CustomerDto(c.id, c.name, c.phone, c.place);
       } on StateError catch (e) {
         throw HubException(e.message);
       }

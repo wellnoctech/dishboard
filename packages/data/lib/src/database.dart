@@ -60,7 +60,7 @@ class HubDatabase extends _$HubDatabase {
   final Clock clock;
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -81,6 +81,10 @@ class HubDatabase extends _$HubDatabase {
       await customStatement(
         'CREATE INDEX idx_outbox_pending ON sync_outbox (uploaded_at)',
       );
+    },
+    onUpgrade: (m, from, to) async {
+      // Version 2: customers get a "place".
+      if (from < 2) await m.addColumn(customers, customers.place);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

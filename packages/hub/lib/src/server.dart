@@ -295,6 +295,7 @@ class HubServer {
         (c) async => (await c.a.addCustomer(
           c.str('name') ?? '',
           phone: c.str('phone'),
+          place: c.str('place'),
         )).toJson(),
       ),
     );

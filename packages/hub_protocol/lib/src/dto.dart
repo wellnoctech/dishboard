@@ -386,16 +386,23 @@ final class OrderDto {
 }
 
 final class CustomerDto {
-  const CustomerDto(this.id, this.name, this.phone);
+  const CustomerDto(this.id, this.name, this.phone, [this.place]);
   factory CustomerDto.fromJson(Map<String, Object?> j) => CustomerDto(
     j['id'] as String,
     j['name'] as String,
     j['phone'] as String?,
+    j['place'] as String?,
   );
   final String id;
   final String name;
   final String? phone;
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'phone': phone};
+  final String? place;
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'place': place,
+  };
 }
 
 final class PaymentDto {

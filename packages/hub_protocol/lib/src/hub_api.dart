@@ -60,7 +60,7 @@ abstract interface class HubApi {
   Future<void> reprintBill(String orderId);
 
   Future<List<CustomerDto>> searchCustomers(String query);
-  Future<CustomerDto> addCustomer(String name, {String? phone});
+  Future<CustomerDto> addCustomer(String name, {String? phone, String? place});
 
   /// Live changes from the hub. Clients refetch what the event names.
   Stream<HubEvent> events();

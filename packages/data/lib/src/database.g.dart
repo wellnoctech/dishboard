@@ -4939,6 +4939,15 @@ class $CustomersTable extends Customers
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _placeMeta = const VerificationMeta('place');
+  @override
+  late final GeneratedColumn<String> place = GeneratedColumn<String>(
+    'place',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _birthdayMeta = const VerificationMeta(
     'birthday',
   );
@@ -4960,6 +4969,7 @@ class $CustomersTable extends Customers
     phone,
     email,
     notes,
+    place,
     birthday,
   ];
   @override
@@ -5027,6 +5037,12 @@ class $CustomersTable extends Customers
         notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
       );
     }
+    if (data.containsKey('place')) {
+      context.handle(
+        _placeMeta,
+        place.isAcceptableOrUnknown(data['place']!, _placeMeta),
+      );
+    }
     if (data.containsKey('birthday')) {
       context.handle(
         _birthdayMeta,
@@ -5074,6 +5090,10 @@ class $CustomersTable extends Customers
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
       ),
+      place: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}place'],
+      ),
       birthday: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}birthday'],
@@ -5096,6 +5116,9 @@ class Customer extends DataClass implements Insertable<Customer> {
   final String? phone;
   final String? email;
   final String? notes;
+
+  /// Where the customer is from (area, town or address line).
+  final String? place;
   final DateTime? birthday;
   const Customer({
     required this.id,
@@ -5106,6 +5129,7 @@ class Customer extends DataClass implements Insertable<Customer> {
     this.phone,
     this.email,
     this.notes,
+    this.place,
     this.birthday,
   });
   @override
@@ -5126,6 +5150,9 @@ class Customer extends DataClass implements Insertable<Customer> {
     }
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
+    }
+    if (!nullToAbsent || place != null) {
+      map['place'] = Variable<String>(place);
     }
     if (!nullToAbsent || birthday != null) {
       map['birthday'] = Variable<DateTime>(birthday);
@@ -5151,6 +5178,9 @@ class Customer extends DataClass implements Insertable<Customer> {
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
+      place: place == null && nullToAbsent
+          ? const Value.absent()
+          : Value(place),
       birthday: birthday == null && nullToAbsent
           ? const Value.absent()
           : Value(birthday),
@@ -5171,6 +5201,7 @@ class Customer extends DataClass implements Insertable<Customer> {
       phone: serializer.fromJson<String?>(json['phone']),
       email: serializer.fromJson<String?>(json['email']),
       notes: serializer.fromJson<String?>(json['notes']),
+      place: serializer.fromJson<String?>(json['place']),
       birthday: serializer.fromJson<DateTime?>(json['birthday']),
     );
   }
@@ -5186,6 +5217,7 @@ class Customer extends DataClass implements Insertable<Customer> {
       'phone': serializer.toJson<String?>(phone),
       'email': serializer.toJson<String?>(email),
       'notes': serializer.toJson<String?>(notes),
+      'place': serializer.toJson<String?>(place),
       'birthday': serializer.toJson<DateTime?>(birthday),
     };
   }
@@ -5199,6 +5231,7 @@ class Customer extends DataClass implements Insertable<Customer> {
     Value<String?> phone = const Value.absent(),
     Value<String?> email = const Value.absent(),
     Value<String?> notes = const Value.absent(),
+    Value<String?> place = const Value.absent(),
     Value<DateTime?> birthday = const Value.absent(),
   }) => Customer(
     id: id ?? this.id,
@@ -5209,6 +5242,7 @@ class Customer extends DataClass implements Insertable<Customer> {
     phone: phone.present ? phone.value : this.phone,
     email: email.present ? email.value : this.email,
     notes: notes.present ? notes.value : this.notes,
+    place: place.present ? place.value : this.place,
     birthday: birthday.present ? birthday.value : this.birthday,
   );
   Customer copyWithCompanion(CustomersCompanion data) {
@@ -5221,6 +5255,7 @@ class Customer extends DataClass implements Insertable<Customer> {
       phone: data.phone.present ? data.phone.value : this.phone,
       email: data.email.present ? data.email.value : this.email,
       notes: data.notes.present ? data.notes.value : this.notes,
+      place: data.place.present ? data.place.value : this.place,
       birthday: data.birthday.present ? data.birthday.value : this.birthday,
     );
   }
@@ -5236,6 +5271,7 @@ class Customer extends DataClass implements Insertable<Customer> {
           ..write('phone: $phone, ')
           ..write('email: $email, ')
           ..write('notes: $notes, ')
+          ..write('place: $place, ')
           ..write('birthday: $birthday')
           ..write(')'))
         .toString();
@@ -5251,6 +5287,7 @@ class Customer extends DataClass implements Insertable<Customer> {
     phone,
     email,
     notes,
+    place,
     birthday,
   );
   @override
@@ -5265,6 +5302,7 @@ class Customer extends DataClass implements Insertable<Customer> {
           other.phone == this.phone &&
           other.email == this.email &&
           other.notes == this.notes &&
+          other.place == this.place &&
           other.birthday == this.birthday);
 }
 
@@ -5277,6 +5315,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
   final Value<String?> phone;
   final Value<String?> email;
   final Value<String?> notes;
+  final Value<String?> place;
   final Value<DateTime?> birthday;
   final Value<int> rowid;
   const CustomersCompanion({
@@ -5288,6 +5327,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     this.phone = const Value.absent(),
     this.email = const Value.absent(),
     this.notes = const Value.absent(),
+    this.place = const Value.absent(),
     this.birthday = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -5300,6 +5340,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     this.phone = const Value.absent(),
     this.email = const Value.absent(),
     this.notes = const Value.absent(),
+    this.place = const Value.absent(),
     this.birthday = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -5315,6 +5356,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     Expression<String>? phone,
     Expression<String>? email,
     Expression<String>? notes,
+    Expression<String>? place,
     Expression<DateTime>? birthday,
     Expression<int>? rowid,
   }) {
@@ -5327,6 +5369,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
       if (phone != null) 'phone': phone,
       if (email != null) 'email': email,
       if (notes != null) 'notes': notes,
+      if (place != null) 'place': place,
       if (birthday != null) 'birthday': birthday,
       if (rowid != null) 'rowid': rowid,
     });
@@ -5341,6 +5384,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     Value<String?>? phone,
     Value<String?>? email,
     Value<String?>? notes,
+    Value<String?>? place,
     Value<DateTime?>? birthday,
     Value<int>? rowid,
   }) {
@@ -5353,6 +5397,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
       phone: phone ?? this.phone,
       email: email ?? this.email,
       notes: notes ?? this.notes,
+      place: place ?? this.place,
       birthday: birthday ?? this.birthday,
       rowid: rowid ?? this.rowid,
     );
@@ -5385,6 +5430,9 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
+    if (place.present) {
+      map['place'] = Variable<String>(place.value);
+    }
     if (birthday.present) {
       map['birthday'] = Variable<DateTime>(birthday.value);
     }
@@ -5405,6 +5453,7 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
           ..write('phone: $phone, ')
           ..write('email: $email, ')
           ..write('notes: $notes, ')
+          ..write('place: $place, ')
           ..write('birthday: $birthday, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -14119,6 +14168,7 @@ typedef $$CustomersTableCreateCompanionBuilder = CustomersCompanion Function({
   Value<String?> phone,
   Value<String?> email,
   Value<String?> notes,
+  Value<String?> place,
   Value<DateTime?> birthday,
   Value<int> rowid,
 });
@@ -14131,6 +14181,7 @@ typedef $$CustomersTableUpdateCompanionBuilder = CustomersCompanion Function({
   Value<String?> phone,
   Value<String?> email,
   Value<String?> notes,
+  Value<String?> place,
   Value<DateTime?> birthday,
   Value<int> rowid,
 });
@@ -14181,6 +14232,11 @@ class $$CustomersTableFilterComposer
 
   ColumnFilters<String> get notes => $composableBuilder(
     column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get place => $composableBuilder(
+    column: $table.place,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14239,6 +14295,11 @@ class $$CustomersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get birthday => $composableBuilder(
     column: $table.birthday,
     builder: (column) => ColumnOrderings(column),
@@ -14277,6 +14338,9 @@ class $$CustomersTableAnnotationComposer
 
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => column);
 
   GeneratedColumn<DateTime> get birthday =>
       $composableBuilder(column: $table.birthday, builder: (column) => column);
@@ -14318,6 +14382,7 @@ class $$CustomersTableTableManager
                 Value<String?> phone = const Value.absent(),
                 Value<String?> email = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<String?> place = const Value.absent(),
                 Value<DateTime?> birthday = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CustomersCompanion(
@@ -14329,6 +14394,7 @@ class $$CustomersTableTableManager
                 phone: phone,
                 email: email,
                 notes: notes,
+                place: place,
                 birthday: birthday,
                 rowid: rowid,
               ),
@@ -14342,6 +14408,7 @@ class $$CustomersTableTableManager
                 Value<String?> phone = const Value.absent(),
                 Value<String?> email = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<String?> place = const Value.absent(),
                 Value<DateTime?> birthday = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CustomersCompanion.insert(
@@ -14353,6 +14420,7 @@ class $$CustomersTableTableManager
                 phone: phone,
                 email: email,
                 notes: notes,
+                place: place,
                 birthday: birthday,
                 rowid: rowid,
               ),

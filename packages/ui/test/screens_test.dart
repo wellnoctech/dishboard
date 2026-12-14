@@ -72,6 +72,42 @@ void main() {
     await h.dispose(tester);
   });
 
+  testWidgets('quick customer: name, phone and place from the order', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await h.settle(tester);
+    await tester.tap(find.text('Customer'));
+    await h.settle(tester);
+    await tester.tap(find.byKey(const Key('customer-add-new')));
+    await h.settle(tester);
+    await tester.enterText(find.byKey(const Key('new-customer-name')), 'Anu');
+    await tester.enterText(
+      find.byKey(const Key('new-customer-phone')),
+      '98470 12345',
+    );
+    await tester.enterText(
+      find.byKey(const Key('new-customer-place')),
+      'Kasaragod',
+    );
+    await tester.tap(find.byKey(const Key('new-customer-save')));
+    await h.settle(tester);
+
+    expect(find.text('Anu'), findsWidgets); // shown on the order
+    final found = await h.api.searchCustomers('kasar');
+    expect(found.single.name, 'Anu');
+    expect(found.single.phone, '9847012345');
+    expect(found.single.place, 'Kasaragod');
+    await h.dispose(tester);
+  });
+
   testWidgets('send KOT, bill and pay frees the table', (tester) async {
     final h = await Harness.create(tester);
     await h.pump(tester, const TablesScreen());

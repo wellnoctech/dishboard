@@ -314,10 +314,17 @@ class RemoteHubApi implements HubApi {
   ];
 
   @override
-  Future<CustomerDto> addCustomer(String name, {String? phone}) async =>
-      CustomerDto.fromJson(
-        await _post('/api/customers', {'name': name, 'phone': phone}),
-      );
+  Future<CustomerDto> addCustomer(
+    String name, {
+    String? phone,
+    String? place,
+  }) async => CustomerDto.fromJson(
+    await _post('/api/customers', {
+      'name': name,
+      'phone': phone,
+      'place': place,
+    }),
+  );
 
   /// Live events over a WebSocket that reconnects by itself if the WiFi
   /// drops. Listeners should also refetch when it reconnects.

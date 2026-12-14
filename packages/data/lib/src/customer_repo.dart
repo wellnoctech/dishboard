@@ -21,6 +21,11 @@ class CustomerRepo {
 
   DateTime get _now => _db.clock();
 
+  static String? _clean(String? s) {
+    final v = s?.trim();
+    return (v == null || v.isEmpty) ? null : v;
+  }
+
   static String? normalizePhone(String? raw) {
     if (raw == null) return null;
     var digits = raw.replaceAll(RegExp(r'\D'), '');
@@ -38,6 +43,7 @@ class CustomerRepo {
     String? phone,
     String? email,
     String? notes,
+    String? place,
     DateTime? birthday,
   }) {
     final p = normalizePhone(phone);
@@ -55,6 +61,7 @@ class CustomerRepo {
               phone: Value(p),
               email: Value(email),
               notes: Value(notes),
+              place: Value(_clean(place)),
               birthday: Value(birthday),
               createdAt: _now,
               updatedAt: _now,
@@ -84,6 +91,7 @@ class CustomerRepo {
     String? phone,
     String? email,
     String? notes,
+    String? place,
   }) {
     final p = normalizePhone(phone);
     return _db.transaction(() async {
@@ -99,6 +107,7 @@ class CustomerRepo {
           phone: Value.absentIfNull(p),
           email: Value.absentIfNull(email),
           notes: Value.absentIfNull(notes),
+          place: Value.absentIfNull(_clean(place)),
           updatedAt: Value(_now),
         ),
       );
@@ -115,7 +124,10 @@ class CustomerRepo {
       ..orderBy([(t) => OrderingTerm.asc(t.name)])
       ..limit(limit);
     if (q.isNotEmpty) {
-      sel.where((t) => t.name.like('%$q%') | t.phone.like('%$q%'));
+      sel.where(
+        (t) =>
+            t.name.like('%$q%') | t.phone.like('%$q%') | t.place.like('%$q%'),
+      );
     }
     return sel.get();
   }

@@ -264,14 +264,25 @@ class _CustomerPickerState extends State<_CustomerPicker> {
   }
 
   Future<void> _addNew() async {
+    // What was typed in the search box becomes the starting point.
     final text = _q.text.trim();
     final digits = text.replaceAll(RegExp(r'\D'), '');
-    final isPhone =
-        digits.length >= 8 && digits.length == text.replaceAll(' ', '').length;
+    final looksLikePhone =
+        digits.length >= 6 &&
+        digits.length >= text.replaceAll(' ', '').length - 3;
+    final form = await showDialog<({String name, String phone, String place})>(
+      context: context,
+      builder: (_) => _NewCustomerForm(
+        name: looksLikePhone ? '' : text,
+        phone: looksLikePhone ? digits : '',
+      ),
+    );
+    if (form == null || !mounted) return;
     try {
       final c = await widget.api.addCustomer(
-        isPhone ? 'Guest $digits' : text,
-        phone: isPhone ? digits : null,
+        form.name.isEmpty ? 'Guest ${form.phone}' : form.name,
+        phone: form.phone.isEmpty ? null : form.phone,
+        place: form.place.isEmpty ? null : form.place,
       );
       if (mounted) Navigator.pop(context, c);
     } on HubException catch (e) {
@@ -313,7 +324,9 @@ class _CustomerPickerState extends State<_CustomerPicker> {
                     ListTile(
                       leading: const Icon(Icons.person_outline),
                       title: Text(c.name),
-                      subtitle: c.phone == null ? null : Text(c.phone!),
+                      subtitle: (c.phone == null && c.place == null)
+                          ? null
+                          : Text([?c.phone, ?c.place].join(' · ')),
                       onTap: () => Navigator.pop(context, c),
                     ),
                 ],
@@ -333,8 +346,103 @@ class _CustomerPickerState extends State<_CustomerPicker> {
           child: const Text('Remove customer'),
         ),
         FilledButton(
-          onPressed: _q.text.trim().isEmpty ? null : _addNew,
+          key: const Key('customer-add-new'),
+          onPressed: _addNew,
           child: const Text('Add new'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Name, phone and place for a new customer, all quick to fill in.
+class _NewCustomerForm extends StatefulWidget {
+  const _NewCustomerForm({required this.name, required this.phone});
+  final String name;
+  final String phone;
+  @override
+  State<_NewCustomerForm> createState() => _NewCustomerFormState();
+}
+
+class _NewCustomerFormState extends State<_NewCustomerForm> {
+  late final _name = TextEditingController(text: widget.name);
+  late final _phone = TextEditingController(text: widget.phone);
+  final _place = TextEditingController();
+  String? _error;
+
+  void _save() {
+    final name = _name.text.trim();
+    final phone = _phone.text.trim();
+    if (name.isEmpty && phone.isEmpty) {
+      setState(() => _error = 'Enter a name or a phone number');
+      return;
+    }
+    Navigator.pop(context, (
+      name: name,
+      phone: phone,
+      place: _place.text.trim(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New customer'),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('new-customer-name'),
+              controller: _name,
+              autofocus:
+                  widget.name.isEmpty && widget.phone.isEmpty ||
+                  widget.name.isEmpty,
+              textInputAction: TextInputAction.next,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('new-customer-phone'),
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(labelText: 'Phone'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('new-customer-place'),
+              controller: _place,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _save(),
+              decoration: const InputDecoration(
+                labelText: 'Place (optional)',
+                hintText: 'Area or town',
+              ),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('new-customer-save'),
+          onPressed: _save,
+          child: const Text('Save'),
         ),
       ],
     );

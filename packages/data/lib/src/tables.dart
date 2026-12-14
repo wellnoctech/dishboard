@@ -86,6 +86,9 @@ class Customers extends Table with Tracked {
   TextColumn get phone => text().nullable()();
   TextColumn get email => text().nullable()();
   TextColumn get notes => text().nullable()();
+
+  /// Where the customer is from (area, town or address line).
+  TextColumn get place => text().nullable()();
   DateTimeColumn get birthday => dateTime().nullable()();
 }
 

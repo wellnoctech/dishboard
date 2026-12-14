@@ -30,6 +30,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final name = TextEditingController(text: c?.name);
     final phone = TextEditingController(text: c?.phone);
     final email = TextEditingController(text: c?.email);
+    final place = TextEditingController(text: c?.place);
     final notes = TextEditingController(text: c?.notes);
     String? error;
     final saved = await showDialog<bool>(
@@ -54,6 +55,16 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   controller: phone,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(labelText: 'Phone'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('cust-place'),
+                  controller: place,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Place',
+                    hintText: 'Area or town',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -97,6 +108,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                     await repo.add(
                       name: name.text,
                       phone: phone.text,
+                      place: place.text,
                       email: email.text.isEmpty ? null : email.text,
                       notes: notes.text.isEmpty ? null : notes.text,
                     );
@@ -105,6 +117,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                       c.id,
                       name: name.text,
                       phone: phone.text,
+                      place: place.text,
                       email: email.text,
                       notes: notes.text,
                     );
@@ -135,6 +148,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (c.phone != null) Text('Phone: ${c.phone}'),
+            if (c.place != null) Text('Place: ${c.place}'),
             if (c.email != null && c.email!.isNotEmpty)
               Text('Email: ${c.email}'),
             if (c.notes != null && c.notes!.isNotEmpty)
@@ -219,7 +233,9 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   itemBuilder: (_, i) => ListTile(
                     leading: const CircleAvatar(child: Icon(Icons.person)),
                     title: Text(list[i].name),
-                    subtitle: Text(list[i].phone ?? 'No phone'),
+                    subtitle: Text(
+                      [list[i].phone ?? 'No phone', ?list[i].place].join(' · '),
+                    ),
                     onTap: () => _details(list[i]),
                   ),
                 );
