@@ -23,22 +23,27 @@ class TablesScreen extends ConsumerStatefulWidget {
 class _TablesScreenState extends ConsumerState<TablesScreen> {
   String? _floorId;
 
-  Future<void> _open(String orderId) async {
+  Future<void> _open({
+    String? orderId,
+    String? tableId,
+    String type = 'dineIn',
+  }) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => OrderScreen(orderId: orderId)),
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            OrderScreen(orderId: orderId, tableId: tableId, type: type),
+      ),
     );
     ref.invalidate(tablesProvider);
     ref.invalidate(activeOrdersProvider);
   }
 
   Future<void> _tapTable(TableDto table, TableStateDto? state) async {
-    final api = ref.read(hubApiProvider);
     final ids = state?.orderIds ?? const [];
     if (ids.isEmpty) {
-      final o = await guarded(context, () => api.openOrder(tableId: table.id));
-      if (o != null && mounted) await _open(o.id);
+      await _open(tableId: table.id);
     } else if (ids.length == 1) {
-      await _open(ids.single);
+      await _open(orderId: ids.single);
     } else {
       await _chooseOrder(table, ids);
     }
@@ -82,22 +87,14 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     );
     if (pick == null || !mounted) return;
     if (pick == 'new') {
-      final o = await guarded(
-        context,
-        () => ref.read(hubApiProvider).openOrder(tableId: table.id),
-      );
-      if (o != null && mounted) await _open(o.id);
+      await _open(tableId: table.id);
     } else {
-      await _open(pick);
+      await _open(orderId: pick);
     }
   }
 
   Future<void> _takeaway() async {
-    final o = await guarded(
-      context,
-      () => ref.read(hubApiProvider).openOrder(type: 'takeaway'),
-    );
-    if (o != null && mounted) await _open(o.id);
+    await _open(type: 'takeaway');
   }
 
   @override

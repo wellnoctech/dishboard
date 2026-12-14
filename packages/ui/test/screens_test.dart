@@ -46,6 +46,32 @@ void main() {
     await h.dispose(tester);
   });
 
+  testWidgets('looking at a table and leaving creates no order', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    expect(find.textContaining('New order'), findsOneWidget);
+    await tester.pageBack();
+    await h.settle(tester);
+
+    // Still free, and no order number was used up.
+    expect(find.text('Free'), findsNWidgets(3));
+    expect(await h.api.activeOrders(), isEmpty);
+
+    // The order appears with its first item.
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+    expect(find.textContaining('Order 1'), findsOneWidget);
+    expect(await h.api.activeOrders(), hasLength(1));
+    await h.dispose(tester);
+  });
+
   testWidgets('send KOT, bill and pay frees the table', (tester) async {
     final h = await Harness.create(tester);
     await h.pump(tester, const TablesScreen());

@@ -15,8 +15,18 @@ import '../widgets/pay_dialog.dart';
 /// and the bill sit side by side; on a phone the bill opens from a bar at the
 /// bottom.
 class OrderScreen extends ConsumerStatefulWidget {
-  const OrderScreen({super.key, required this.orderId});
-  final String orderId;
+  /// Opens an existing order, or, with [tableId] / [type] and no [orderId],
+  /// a new empty order that is only created once the first item is added.
+  /// That way looking at a table and leaving leaves no trace.
+  const OrderScreen({
+    super.key,
+    this.orderId,
+    this.tableId,
+    this.type = 'dineIn',
+  }) : assert(orderId != null || tableId != null || type != 'dineIn');
+  final String? orderId;
+  final String? tableId;
+  final String type;
 
   @override
   ConsumerState<OrderScreen> createState() => _OrderScreenState();
@@ -30,6 +40,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   String _search = '';
   String? _categoryId;
   StreamSubscription<HubEvent>? _sub;
+  late String? _id = widget.orderId;
+  Future<OrderDto?>? _creating;
 
   HubApi get _api => ref.read(hubApiProvider);
   bool _can(String p) => _api.session.staff.can(p);
@@ -37,9 +49,29 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   @override
   void initState() {
     super.initState();
-    _reload();
+    if (_id == null) {
+      _order = OrderDto(
+        id: '',
+        orderNo: 0,
+        type: widget.type,
+        status: 'open',
+        items: const [],
+        tableId: widget.tableId,
+        totals: const TotalsDto(
+          subtotalPaise: 0,
+          discountPaise: 0,
+          charges: [],
+          taxLines: [],
+          taxTotalPaise: 0,
+          roundOffPaise: 0,
+          grandTotalPaise: 0,
+        ),
+      );
+    } else {
+      _reload();
+    }
     _sub = _api.events().listen((e) {
-      if (e.type == 'order' && e.orderId == widget.orderId) _reload();
+      if (e.type == 'order' && _id != null && e.orderId == _id) _reload();
     });
   }
 
@@ -52,7 +84,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
 
   Future<void> _reload() async {
     try {
-      final o = await _api.order(widget.orderId);
+      final o = await _api.order(_id!);
       if (mounted) {
         setState(() {
           _order = o;
@@ -62,6 +94,19 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     } on HubException catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  /// Creates the real order the first time something is added to a draft.
+  Future<OrderDto?> _materialize() {
+    return _creating ??= () async {
+      final o = await guarded(
+        context,
+        () => _api.openOrder(tableId: widget.tableId, type: widget.type),
+      );
+      if (o != null) _id = o.id;
+      if (o == null) _creating = null; // allow another try
+      return o;
+    }();
   }
 
   /// Runs an action that returns the updated order.
@@ -83,7 +128,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     final where = table != null
         ? 'Table ${table.name}'
         : (o.type == 'takeaway' ? 'Takeaway' : 'Delivery');
-    return '$where · Order ${o.orderNo}';
+    return o.orderNo == 0
+        ? '$where · New order'
+        : '$where · Order ${o.orderNo}';
   }
 
   @override
@@ -111,9 +158,15 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       categoryId: _categoryId,
       onSearch: (v) => setState(() => _search = v),
       onCategory: (v) => setState(() => _categoryId = v),
-      onAdd: (item, qty, note) => _act(
-        () => _api.addItem(order.id, item.id, quantity: qty, note: note),
-      ),
+      onAdd: (item, qty, note) async {
+        var id = order.id;
+        if (id.isEmpty) {
+          final created = await _materialize();
+          if (created == null) return;
+          id = created.id;
+        }
+        await _act(() => _api.addItem(id, item.id, quantity: qty, note: note));
+      },
       banner: order.isOpen
           ? null
           : (order.isBilled
@@ -172,7 +225,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                 label: Text(order.customerName!),
               ),
             ),
-          if (!order.isOpen && !order.isBilled || _can('takeOrders'))
+          if (order.id.isNotEmpty &&
+              (!order.isOpen && !order.isBilled || _can('takeOrders')))
             _OrderMenu(
               order: order,
               can: _can,
