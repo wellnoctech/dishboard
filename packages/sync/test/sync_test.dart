@@ -103,12 +103,13 @@ void main() {
     expect((await worker.status()).pending, 1);
   });
 
-  test('a whole order lifecycle uploads without secrets', () async {
+  test('a staff upload carries the PIN hash but never the PIN', () async {
     final access = AccessRepo(db);
     await access.addStaff(name: 'A', role: Role.waiter, pin: '1234');
     await worker.runOnce();
     final all = sink.batches.expand((b) => b).toList();
-    expect(all.any((r) => jsonEncode(r.data).contains('pinHash')), isFalse);
+    expect(all.any((r) => jsonEncode(r.data).contains('pinHash')), isTrue);
+    expect(all.any((r) => jsonEncode(r.data).contains('1234')), isFalse);
   });
 
   group('SupabaseSink', () {

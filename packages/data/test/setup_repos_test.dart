@@ -140,7 +140,7 @@ void main() {
       expect(await access.findByPin('9999'), isNull);
     });
 
-    test('PIN is stored hashed and never synced', () async {
+    test('PIN is stored hashed; only the hash is uploaded', () async {
       final a = await access.addStaff(
         name: 'Anas',
         role: Role.waiter,
@@ -148,7 +148,7 @@ void main() {
       );
       expect(a.pinHash, isNot(contains('1234')));
       final out = await db.select(db.syncOutbox).get();
-      expect(out.single.payload.contains('pinHash'), isFalse);
+      expect(out.single.payload.contains('pinHash'), isTrue);
       expect(out.single.payload.contains('1234'), isFalse);
     });
 

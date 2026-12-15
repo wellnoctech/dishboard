@@ -137,12 +137,19 @@ class AccessRepo {
     return null;
   }
 
-  /// Staff data without the secret PIN hash, for the cloud and for phones.
-  static Map<String, Object?> _safe(StaffData s) {
-    final json = s.toJson()
-      ..remove('pinHash')
-      ..remove('pinSalt');
-    return json;
+  /// Staff as uploaded to the owner's cloud copy. The salted PIN hash goes
+  /// too (never the PIN itself) so restoring on a new computer keeps every
+  /// PIN. It sits behind the owner's cloud login.
+  static Map<String, Object?> _safe(StaffData s) => s.toJson();
+
+  /// Queues every staff member for upload again, so older cloud copies that
+  /// were made without PIN hashes catch up.
+  Future<void> resyncAllStaff() {
+    return _db.transaction(() async {
+      for (final s in await listStaff(includeInactive: true)) {
+        await _db.track('staff', s.id, 'upsert', _safe(s));
+      }
+    });
   }
 
   static void _checkPin(String pin) {

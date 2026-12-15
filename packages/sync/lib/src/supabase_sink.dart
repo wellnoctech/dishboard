@@ -88,6 +88,11 @@ class CloudAccounts {
 
   /// Checks an email and password. Throws [CloudException] when wrong.
   Future<void> signIn(String email, String password) async {
+    await signInForToken(email, password);
+  }
+
+  /// Signs in and returns the access token for follow-up requests.
+  Future<String> signInForToken(String email, String password) async {
     final r = await _post('/auth/v1/token?grant_type=password', {
       'email': email,
       'password': password,
@@ -95,7 +100,117 @@ class CloudAccounts {
     if (r.statusCode != 200) {
       throw CloudException(_friendly(r.statusCode, r.body));
     }
+    return (jsonDecode(r.body) as Map)['access_token'] as String;
   }
+
+  Map<String, String> _auth(String token) => {
+    'apikey': anonKey,
+    'authorization': 'Bearer $token',
+  };
+
+  /// The restaurants this account belongs to, oldest first.
+  Future<List<CloudRestaurant>> restaurants(String token) async {
+    http.Response r;
+    try {
+      r = await _client
+          .get(
+            Uri.parse(
+              '$url/rest/v1/members?select=role,restaurants(id,name,created_at)',
+            ),
+            headers: _auth(token),
+          )
+          .timeout(const Duration(seconds: 20));
+    } on Object {
+      throw CloudException(
+        'Cannot reach the internet. Check the connection and try again.',
+        code: 'network',
+      );
+    }
+    if (r.statusCode != 200) {
+      throw CloudException(_friendly(r.statusCode, r.body));
+    }
+    final list = <CloudRestaurant>[
+      for (final m in jsonDecode(utf8.decode(r.bodyBytes)) as List)
+        if ((m as Map)['restaurants'] is Map)
+          CloudRestaurant(
+            (m['restaurants'] as Map)['id'] as String,
+            (m['restaurants'] as Map)['name'] as String,
+            created: DateTime.tryParse(
+              '${(m['restaurants'] as Map)['created_at']}',
+            ),
+          ),
+    ];
+    list.sort(
+      (a, b) =>
+          (a.created ?? DateTime(2000)).compareTo(b.created ?? DateTime(2000)),
+    );
+    return list;
+  }
+
+  /// Every record of a restaurant, a page at a time. [onProgress] gets the
+  /// number fetched so far.
+  Future<List<CloudRecord>> fetchRecords(
+    String token,
+    String restaurantId, {
+    int pageSize = 1000,
+    void Function(int)? onProgress,
+  }) async {
+    final out = <CloudRecord>[];
+    while (true) {
+      http.Response r;
+      try {
+        r = await _client
+            .get(
+              Uri.parse(
+                '$url/rest/v1/records?restaurant_id=eq.$restaurantId'
+                '&select=entity,id,data,deleted&order=entity.asc,id.asc'
+                '&limit=$pageSize&offset=${out.length}',
+              ),
+              headers: _auth(token),
+            )
+            .timeout(const Duration(seconds: 60));
+      } on Object {
+        throw CloudException(
+          'The connection dropped while restoring. Try again.',
+          code: 'network',
+        );
+      }
+      if (r.statusCode != 200) {
+        throw CloudException(_friendly(r.statusCode, r.body));
+      }
+      final page = jsonDecode(utf8.decode(r.bodyBytes)) as List;
+      for (final e in page) {
+        final m = e as Map;
+        out.add(
+          CloudRecord(
+            m['entity'] as String,
+            m['id'] as String,
+            (m['data'] as Map).cast<String, Object?>(),
+            deleted: m['deleted'] == true,
+          ),
+        );
+      }
+      onProgress?.call(out.length);
+      if (page.length < pageSize) return out;
+    }
+  }
+}
+
+/// A restaurant in the cloud that an account belongs to.
+class CloudRestaurant {
+  const CloudRestaurant(this.id, this.name, {this.created});
+  final String id;
+  final String name;
+  final DateTime? created;
+}
+
+/// One synced row as stored in the cloud.
+class CloudRecord {
+  const CloudRecord(this.entity, this.id, this.data, {this.deleted = false});
+  final String entity;
+  final String id;
+  final Map<String, Object?> data;
+  final bool deleted;
 }
 
 /// Signs in to Supabase with email and password and keeps the access token

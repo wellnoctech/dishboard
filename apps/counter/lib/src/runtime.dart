@@ -13,6 +13,20 @@ import 'package:path_provider/path_provider.dart';
 
 import 'cloud_defaults.dart';
 
+/// A signed-in cloud account and the businesses it owns.
+class CloudLogin {
+  const CloudLogin({
+    required this.email,
+    required this.password,
+    required this.token,
+    required this.restaurants,
+  });
+  final String email;
+  final String password;
+  final String token;
+  final List<CloudRestaurant> restaurants;
+}
+
 /// Everything that runs behind the counter screens: the database, the hub
 /// server phones connect to, discovery, the print queue, cloud sync and the
 /// daily backup.
@@ -55,6 +69,12 @@ class CounterRuntime {
     final rt = CounterRuntime._(hub, server, discovery, dataDir);
     // Empty orders left over from before (a crash, a phone that vanished).
     await hub.orders.discardEmptyOrders();
+    // Older versions kept PIN hashes out of the cloud copy; send them once so
+    // a restore on another computer brings every PIN back.
+    if (await hub.settings.getRaw('sync.pinHashV1') != '1') {
+      await hub.access.resyncAllStaff();
+      await hub.settings.setRaw('sync.pinHashV1', '1');
+    }
     hub.printWorker.start();
     await rt.configureSync();
     rt._backupTimer = Timer.periodic(
@@ -180,12 +200,77 @@ class CounterRuntime {
     }
   }
 
+  /// Signs in (or creates the account) and lists the businesses on it.
+  /// Throws [CloudException] with a message fit for the owner.
+  static Future<CloudLogin> cloudSignIn(
+    String email,
+    String password, {
+    required bool create,
+    http.Client? client,
+  }) async {
+    final accounts = CloudAccounts(
+      url: defaultCloudUrl,
+      anonKey: defaultCloudKey,
+      client: client,
+    );
+    email = email.trim();
+    if (create) await accounts.signUp(email, password);
+    final token = await accounts.signInForToken(email, password);
+    return CloudLogin(
+      email: email,
+      password: password,
+      token: token,
+      restaurants: create ? const [] : await accounts.restaurants(token),
+    );
+  }
+
+  /// Whether this computer already holds a business.
+  Future<bool> hasBusiness() async =>
+      (await hub.access.listStaff(includeInactive: true)).isNotEmpty;
+
+  /// Brings [restaurant] from the cloud onto this (empty) computer: menu,
+  /// tables, staff and PINs, customers, every past order and invoice. Never
+  /// overwrites a business already here. Phones must be paired again.
+  Future<RestoreResult> restoreFromCloud(
+    CloudLogin login,
+    CloudRestaurant restaurant, {
+    http.Client? client,
+  }) async {
+    if (await hasBusiness()) {
+      throw StateError('This computer already has a business set up');
+    }
+    final accounts = CloudAccounts(
+      url: defaultCloudUrl,
+      anonKey: defaultCloudKey,
+      client: client,
+    );
+    final records = await accounts.fetchRecords(login.token, restaurant.id);
+    if (records.isEmpty) {
+      throw CloudException(
+        '${restaurant.name} has no saved data in the cloud yet. '
+        'Set it up from scratch instead.',
+      );
+    }
+    final result = await restoreFromRecords(hub.db, records);
+    await saveCloudLogin(
+      login.email,
+      login.password,
+      restaurantId: restaurant.id,
+    );
+    return result;
+  }
+
   /// Saves the cloud login and starts uploading. Returns a message when the
-  /// restaurant could not be registered in the cloud.
-  Future<String?> saveCloudLogin(String email, String password) async {
+  /// restaurant could not be registered in the cloud. With [restaurantId] the
+  /// business is already known and nothing is registered by name.
+  Future<String?> saveCloudLogin(
+    String email,
+    String password, {
+    String restaurantId = '',
+  }) async {
     await hub.settings.setRaw('cloud.email', email.trim());
     await hub.settings.setRaw('cloud.password', password);
-    await hub.settings.setRaw('cloud.restaurantId', '');
+    await hub.settings.setRaw('cloud.restaurantId', restaurantId);
     await configureSync();
     return cloudError;
   }
