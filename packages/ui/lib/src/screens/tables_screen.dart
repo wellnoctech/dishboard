@@ -149,6 +149,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             table: t,
             state: stateById[t.id],
             onTap: canOrder ? () => _tapTable(t, stateById[t.id]) : null,
+            // Press and hold: pick an order or start another on this table.
+            onLongPress:
+                canOrder && (stateById[t.id]?.orderIds ?? const []).isNotEmpty
+                ? () => _chooseOrder(t, stateById[t.id]!.orderIds)
+                : null,
           );
           const grid = SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 180,
@@ -273,10 +278,16 @@ class _Legend extends StatelessWidget {
 }
 
 class _TableCard extends StatelessWidget {
-  const _TableCard({required this.table, required this.state, this.onTap});
+  const _TableCard({
+    required this.table,
+    required this.state,
+    this.onTap,
+    this.onLongPress,
+  });
   final TableDto table;
   final TableStateDto? state;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -300,6 +311,7 @@ class _TableCard extends StatelessWidget {
         ),
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(

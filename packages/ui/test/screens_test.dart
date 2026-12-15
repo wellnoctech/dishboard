@@ -201,6 +201,36 @@ void main() {
     await h.dispose(tester);
   });
 
+  testWidgets('a second, separate order can be started on an occupied table', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+    await tester.pageBack();
+    await h.settle(tester);
+
+    // Press and hold the busy table: choose the order or start another.
+    await tester.longPress(find.text('T1'));
+    await h.settle(tester);
+    expect(find.text('More than one order is open here'), findsOneWidget);
+    await tester.tap(find.text('New order on this table'));
+    await h.settle(tester);
+    expect(find.textContaining('New order'), findsOneWidget);
+    await tester.tap(menuItem('Biryani'));
+    await h.settle(tester);
+    expect(await h.api.activeOrders(), hasLength(2));
+
+    // The same is available from inside an order.
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await h.settle(tester);
+    expect(find.text('New separate order on this table'), findsOneWidget);
+    await h.dispose(tester);
+  });
+
   testWidgets('a waiter sees no billing buttons', (tester) async {
     final h = await Harness.create(tester, pin: '3333');
     await h.pump(tester, const TablesScreen());

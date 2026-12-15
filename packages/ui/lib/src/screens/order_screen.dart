@@ -332,6 +332,15 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                   ),
           );
         }
+      case 'newOnTable':
+        // For a second bill at the same table, e.g. guests paying apart.
+        final tableId = order.tableId;
+        if (tableId == null || !mounted) return;
+        await Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => OrderScreen(tableId: tableId),
+          ),
+        );
       case 'customer':
         final c = await showCustomerPicker(context, _api);
         if (c != null) {
@@ -440,6 +449,11 @@ class _OrderMenu extends StatelessWidget {
           const PopupMenuItem(value: 'customer', child: Text('Customer')),
           if (can('applyDiscount') && (order.isOpen || order.isBilled))
             const PopupMenuItem(value: 'discount', child: Text('Discount')),
+          if (order.tableId != null && can('takeOrders'))
+            const PopupMenuItem(
+              value: 'newOnTable',
+              child: Text('New separate order on this table'),
+            ),
           if (order.tableId != null && order.isOpen) ...[
             const PopupMenuItem(
               value: 'move',
