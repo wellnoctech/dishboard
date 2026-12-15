@@ -250,6 +250,7 @@ void main() {
     final orders = await h.api.activeOrders();
     expect(orders.single.status, 'open');
     expect(orders.single.invoiceNo, isNull);
+    expect(orders.single.waiterBillPrinted, isTrue);
     await h.dispose(tester);
   });
 

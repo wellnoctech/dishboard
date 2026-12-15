@@ -162,6 +162,7 @@ class LocalHubApi implements HubApi {
       discountPercentBp: o.discountPercentBp,
       discountFlatPaise: o.discountFlatPaise,
       createdAt: o.createdAt,
+      waiterBillPrinted: await _hub.orders.hasWaiterBill(o.id),
       items: [
         for (final i in d.items)
           OrderItemDto(

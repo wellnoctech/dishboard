@@ -878,6 +878,18 @@ class OrderRepo {
       ..['billedAt'] = billedAt.toIso8601String(),
   );
 
+  /// Whether a waiter bill was printed for this order.
+  Future<bool> hasWaiterBill(String orderId) async {
+    final rows = await _db
+        .customSelect(
+          "SELECT 1 FROM audit_log WHERE action = 'order.waiterBill' "
+          'AND entity_id = ? LIMIT 1',
+          variables: [Variable<String>(orderId)],
+        )
+        .get();
+    return rows.isNotEmpty;
+  }
+
   /// Prints a provisional "waiter bill" for the guest, without billing: the
   /// order stays open (more can be ordered), no invoice number is used. The
   /// counter prints the final bill when it takes the payment.

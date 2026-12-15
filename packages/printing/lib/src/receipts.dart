@@ -101,23 +101,14 @@ class TextReceiptRenderer implements ReceiptRenderer {
     p
       ..align(TextAlign.left)
       ..rule();
-    if (d['waiterBill'] == true) {
-      p
-        ..align(TextAlign.center)
-        ..bold(true)
-        ..size(height: 2)
-        ..line('WAITER BILL')
-        ..size()
-        ..bold(false)
-        ..line('Not the final bill. Pay at the counter.')
-        ..align(TextAlign.left);
+    if (d['invoiceNo'] != null) {
+      p.line('Bill: ${d['invoiceNo']}');
+    } else if (d['waiterBill'] == true) {
       p.line(
         'Order #${d['orderNo']}'
         '${d['table'] == null ? '' : '  Table ${d['table']}'}',
       );
-      if (d['printedBy'] != null) p.line('By: ${d['printedBy']}');
     }
-    if (d['invoiceNo'] != null) p.line('Bill: ${d['invoiceNo']}');
     p.rule();
     p.row('Item', 'Amount');
     p.rule();
@@ -173,6 +164,14 @@ class TextReceiptRenderer implements ReceiptRenderer {
     p
       ..feed(1)
       ..centered(s.billFooter);
+    if (d['waiterBill'] == true) {
+      // Small note only: it looks like any other bill to the guest.
+      p.centered(
+        d['printedBy'] == null
+            ? 'Waiter bill'
+            : 'Waiter bill - ${d['printedBy']}',
+      );
+    }
     return (p..cut()).bytes;
   }
 

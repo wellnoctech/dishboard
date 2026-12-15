@@ -322,6 +322,7 @@ final class OrderDto {
     this.discountPercentBp,
     this.discountFlatPaise,
     this.createdAt,
+    this.waiterBillPrinted = false,
   });
   factory OrderDto.fromJson(Map<String, Object?> j) => OrderDto(
     id: j['id'] as String,
@@ -342,6 +343,7 @@ final class OrderDto {
     createdAt: j['createdAt'] == null
         ? null
         : DateTime.parse(j['createdAt'] as String),
+    waiterBillPrinted: j['waiterBillPrinted'] == true,
   );
   final String id;
   final int orderNo;
@@ -359,6 +361,9 @@ final class OrderDto {
   final int? discountPercentBp;
   final int? discountFlatPaise;
   final DateTime? createdAt;
+
+  /// A waiter bill was already given to the guest.
+  final bool waiterBillPrinted;
 
   List<OrderItemDto> get liveItems =>
       items.where((i) => !i.isCancelled).toList();
@@ -382,6 +387,7 @@ final class OrderDto {
     'discountPercentBp': discountPercentBp,
     'discountFlatPaise': discountFlatPaise,
     'createdAt': createdAt?.toIso8601String(),
+    'waiterBillPrinted': waiterBillPrinted,
   };
 }
 

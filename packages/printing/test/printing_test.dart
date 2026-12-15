@@ -138,8 +138,9 @@ void main() {
       await worker.runOnce();
       final slip = transport.sent.firstWhere((s) => s.$1 == 'bill');
       final text = ascii(slip.$2);
-      expect(text, contains('WAITER BILL'));
-      expect(text, contains('By: Anas'));
+      expect(text, contains('Waiter bill - Anas')); // small note at the end
+      expect(text, isNot(contains('WAITER BILL')));
+      expect(text, isNot(contains('final bill')));
       expect(text, contains('360.00'));
       expect(text, isNot(contains('INV/')));
       final after = (await orders.getOrder(o.id))!;

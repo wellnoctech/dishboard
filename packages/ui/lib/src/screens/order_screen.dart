@@ -321,10 +321,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       context,
       order.totals.grandTotalPaise,
       askPrint: order.isOpen, // a billed order was already printed
-      printDefault: ref.read(printBillOnPayProvider),
+      // The guest already holds a waiter bill: no need for another slip.
+      printDefault: order.waiterBillPrinted
+          ? false
+          : ref.read(printBillOnPayProvider),
     );
     if (result == null) return;
-    if (order.isOpen) {
+    if (order.isOpen && !order.waiterBillPrinted) {
       ref.read(printBillOnPayProvider.notifier).set(result.printBill);
     }
     await _act(
