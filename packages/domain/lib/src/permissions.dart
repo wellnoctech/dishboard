@@ -6,6 +6,7 @@ enum Permission {
   applyDiscount,
   settleBill,
   reprintBill,
+  printWaiterBill,
   voidBill,
   openCashDrawer,
   manageMenu,
@@ -44,9 +45,14 @@ final Map<Role, Set<Permission>> _byRole = {
     Permission.applyDiscount,
     Permission.settleBill,
     Permission.reprintBill,
+    Permission.printWaiterBill,
     Permission.openCashDrawer,
     Permission.manageCustomers,
   },
-  Role.waiter: {Permission.takeOrders, Permission.sendKot},
+  Role.waiter: {
+    Permission.takeOrders,
+    Permission.sendKot,
+    Permission.printWaiterBill,
+  },
   Role.kitchen: <Permission>{},
 };

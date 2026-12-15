@@ -71,6 +71,10 @@ abstract interface class HubApi {
   Future<bool> discardIfEmpty(String orderId);
   Future<void> reprintBill(String orderId);
 
+  /// Prints a provisional "waiter bill" at the bill printer. Does not bill
+  /// the order or use an invoice number.
+  Future<void> printWaiterBill(String orderId);
+
   Future<List<CustomerDto>> searchCustomers(String query);
   Future<CustomerDto> addCustomer(String name, {String? phone, String? place});
 

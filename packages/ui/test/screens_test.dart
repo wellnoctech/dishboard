@@ -242,6 +242,14 @@ void main() {
     await h.settle(tester);
     expect(find.byKey(const Key('bill')), findsNothing);
     expect(find.byKey(const Key('pay')), findsNothing);
+
+    // ...but can print a provisional waiter bill without billing the order.
+    await tester.tap(find.byKey(const Key('waiter-bill')));
+    await h.settle(tester);
+    expect(find.textContaining('Waiter bill sent'), findsOneWidget);
+    final orders = await h.api.activeOrders();
+    expect(orders.single.status, 'open');
+    expect(orders.single.invoiceNo, isNull);
     await h.dispose(tester);
   });
 

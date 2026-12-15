@@ -211,6 +211,25 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           );
         }
       },
+      onWaiterBill: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        var ok = true;
+        await guarded(context, () async {
+          try {
+            await _api.printWaiterBill(order.id);
+          } on HubException {
+            ok = false;
+            rethrow;
+          }
+        });
+        if (mounted && ok) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Waiter bill sent to the counter printer'),
+            ),
+          );
+        }
+      },
       onMenuAction: (a) => _menuAction(a, order, menu),
     );
 
@@ -273,6 +292,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                               onReopen: cartPane.onReopen,
                               onPay: _pay,
                               onReprint: cartPane.onReprint,
+                              onWaiterBill: cartPane.onWaiterBill,
                               onMenuAction: cartPane.onMenuAction,
                             ),
                           ),
@@ -778,6 +798,7 @@ class _CartPane extends StatelessWidget {
     required this.onReopen,
     required this.onPay,
     required this.onReprint,
+    required this.onWaiterBill,
     required this.onMenuAction,
   });
   final OrderDto order;
@@ -791,6 +812,7 @@ class _CartPane extends StatelessWidget {
   final VoidCallback onReopen;
   final VoidCallback onPay;
   final VoidCallback onReprint;
+  final VoidCallback onWaiterBill;
   final void Function(String) onMenuAction;
 
   @override
@@ -973,6 +995,24 @@ class _CartPane extends StatelessWidget {
             onPressed: onReprint,
             icon: const Icon(Icons.print),
             label: const Text('Reprint bill'),
+          ),
+        ),
+      );
+    }
+    // Waiters cannot bill, but can print a provisional bill for the guest.
+    if ((order.isOpen || order.isBilled) &&
+        !order.hasDrafts &&
+        order.liveItems.isNotEmpty &&
+        can('printWaiterBill') &&
+        !can('settleBill')) {
+      if (buttons.isNotEmpty) buttons.add(const SizedBox(width: 8));
+      buttons.add(
+        Expanded(
+          child: FilledButton.icon(
+            key: const Key('waiter-bill'),
+            onPressed: onWaiterBill,
+            icon: const Icon(Icons.print),
+            label: const Text('Print bill'),
           ),
         ),
       );

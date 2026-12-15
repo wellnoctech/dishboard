@@ -283,6 +283,13 @@ class HubServer {
       ),
     );
     r.post(
+      '/api/orders/<id>/waiter-bill',
+      _p1(auth: true, (c, p) async {
+        await c.a.printWaiterBill(p[0]);
+        return {'ok': true};
+      }),
+    );
+    r.post(
       '/api/orders/<id>/reprint',
       _p1(auth: true, (c, p) async {
         await c.a.reprintBill(p[0]);

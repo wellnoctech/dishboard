@@ -864,15 +864,66 @@ class OrderRepo {
     Order order,
     Totals totals,
     List<OrderItem> live,
-    String invoiceNo,
-    DateTime billedAt,
-  ) async => jsonEncode(
+    String? invoiceNo,
+    DateTime billedAt, {
+    bool waiterBill = false,
+    String? printedBy,
+  }) async => jsonEncode(
     _totalsJson(totals, live)
       ..['invoiceNo'] = invoiceNo
+      ..['waiterBill'] = waiterBill
+      ..['printedBy'] = printedBy
       ..['orderNo'] = order.orderNo
       ..['table'] = await _tableName(order.tableId)
       ..['billedAt'] = billedAt.toIso8601String(),
   );
+
+  /// Prints a provisional "waiter bill" for the guest, without billing: the
+  /// order stays open (more can be ordered), no invoice number is used. The
+  /// counter prints the final bill when it takes the payment.
+  Future<void> printWaiterBill(
+    String orderId, {
+    String? actor,
+    String? printedBy,
+  }) {
+    return _db.transaction(() async {
+      final order = await _requireNotFinal(orderId);
+      final items = await itemsOf(orderId);
+      final live = items
+          .where((i) => i.status != ItemStatus.cancelled.name)
+          .toList();
+      if (live.isEmpty) throw RuleViolation('Add items before printing a bill');
+      if (live.any((i) => i.status == ItemStatus.draft.name)) {
+        throw RuleViolation('Send the new items to the kitchen first');
+      }
+      final printers = (await _catalog.printers(purpose: 'bill'))
+          .where((p) => p.active)
+          .toList();
+      if (printers.isEmpty) {
+        throw RuleViolation('No bill printer is set up');
+      }
+      await _queuePrint(
+        kind: 'bill',
+        printerId: printers.first.id,
+        refId: orderId,
+        payload: await _snapshot(
+          order,
+          await _totals(order, items),
+          live,
+          order.invoiceNo,
+          _now,
+          waiterBill: true,
+          printedBy: printedBy,
+        ),
+      );
+      await _db.audit(
+        'order.waiterBill',
+        actor: actor,
+        entity: 'orders',
+        entityId: orderId,
+      );
+    });
+  }
 
   /// Queues another print of the bill.
   Future<void> reprintBill(String orderId, {String? actor}) {

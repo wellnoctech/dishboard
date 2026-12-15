@@ -400,6 +400,18 @@ class LocalHubApi implements HubApi {
   }
 
   @override
+  Future<void> printWaiterBill(String orderId) {
+    _need(Permission.printWaiterBill);
+    return _run(
+      () => _hub.orders.printWaiterBill(
+        orderId,
+        actor: _staff.id,
+        printedBy: _staff.name,
+      ),
+    );
+  }
+
+  @override
   Future<void> reprintBill(String orderId) {
     _need(Permission.reprintBill);
     return _run(() => _hub.orders.reprintBill(orderId, actor: _staff.id));

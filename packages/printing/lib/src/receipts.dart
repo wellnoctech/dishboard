@@ -101,6 +101,22 @@ class TextReceiptRenderer implements ReceiptRenderer {
     p
       ..align(TextAlign.left)
       ..rule();
+    if (d['waiterBill'] == true) {
+      p
+        ..align(TextAlign.center)
+        ..bold(true)
+        ..size(height: 2)
+        ..line('WAITER BILL')
+        ..size()
+        ..bold(false)
+        ..line('Not the final bill. Pay at the counter.')
+        ..align(TextAlign.left);
+      p.line(
+        'Order #${d['orderNo']}'
+        '${d['table'] == null ? '' : '  Table ${d['table']}'}',
+      );
+      if (d['printedBy'] != null) p.line('By: ${d['printedBy']}');
+    }
     if (d['invoiceNo'] != null) p.line('Bill: ${d['invoiceNo']}');
     p.rule();
     p.row('Item', 'Amount');

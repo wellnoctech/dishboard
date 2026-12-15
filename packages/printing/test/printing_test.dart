@@ -132,6 +132,23 @@ void main() {
       expect(text, isNot(contains('am='))); // the customer enters the amount
     });
 
+    test('a waiter bill is marked and does not bill the order', () async {
+      final o = await sentOrder();
+      await orders.printWaiterBill(o.id, printedBy: 'Anas');
+      await worker.runOnce();
+      final slip = transport.sent.firstWhere((s) => s.$1 == 'bill');
+      final text = ascii(slip.$2);
+      expect(text, contains('WAITER BILL'));
+      expect(text, contains('By: Anas'));
+      expect(text, contains('360.00'));
+      expect(text, isNot(contains('INV/')));
+      final after = (await orders.getOrder(o.id))!;
+      expect(after.status, 'open');
+      expect(after.invoiceNo, isNull);
+      // The real bill still gets the first invoice number afterwards.
+      expect((await orders.bill(o.id)).invoiceNo, 'INV/26-27/000001');
+    });
+
     test('a printer that is off keeps the job and retries later', () async {
       await sentOrder();
       transport.failing.add('kitchen');
