@@ -338,6 +338,28 @@ void main() {
     await h.dispose(tester);
   });
 
+  testWidgets('on a phone, a waiter sees Print bill after sending the KOT', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester, pin: '3333');
+    await h.pump(tester, const TablesScreen(), size: const Size(400, 800));
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+    await tester.tap(find.text('View order · not sent'));
+    await h.settle(tester);
+    await tester.tap(find.byKey(const Key('send-kot')));
+    await h.settle(tester);
+    await tester.pump(const Duration(seconds: 1)); // page transition
+    // Back on the phone's order screen, open the bill again.
+    await tester.tap(find.textContaining('View order'));
+    await h.settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('waiter-bill')), findsOneWidget);
+    await h.dispose(tester);
+  });
+
   testWidgets('PIN pad shows an error then clears', (tester) async {
     String? last;
     await tester.pumpWidget(
