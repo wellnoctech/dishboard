@@ -27,6 +27,7 @@ class WaiterApp extends ConsumerWidget {
       Stage.signedIn => _Home(s.api!),
     };
     return MaterialApp(
+      themeMode: ref.watch(themeModeProvider),
       title: 'DishBoard Waiter',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
@@ -53,6 +54,7 @@ class _Home extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return TablesScreen(
       actions: [
+        const ThemeButton(),
         PopupMenuButton<String>(
           key: const Key('waiter-menu'),
           onSelected: (v) async {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../format.dart';
+import '../prefs.dart';
 import '../providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -21,8 +22,6 @@ class TablesScreen extends ConsumerStatefulWidget {
 }
 
 class _TablesScreenState extends ConsumerState<TablesScreen> {
-  String? _floorId;
-
   Future<void> _open({
     String? orderId,
     String? tableId,
@@ -134,12 +133,29 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               icon: Icons.table_restaurant_outlined,
             );
           }
-          final floorId = _floorId ?? m.floors.first.id;
+          final saved = ref.watch(tablesViewProvider);
+          // Several floors: the choice is remembered; "All" shows every floor.
+          final showAll =
+              m.floors.length > 1 && saved == TablesViewNotifier.allFloors;
+          final floorId = m.floors.any((f) => f.id == saved)
+              ? saved!
+              : m.floors.first.id;
           final stateById = {
             for (final s in states.value ?? const <TableStateDto>[])
               s.tableId: s,
           };
           final tables = m.tables.where((t) => t.floorId == floorId).toList();
+          Widget card(TableDto t) => _TableCard(
+            table: t,
+            state: stateById[t.id],
+            onTap: canOrder ? () => _tapTable(t, stateById[t.id]) : null,
+          );
+          const grid = SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 180,
+            mainAxisExtent: 120,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+          );
           return Column(
             children: [
               if (m.floors.length > 1)
@@ -152,13 +168,25 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                       vertical: 8,
                     ),
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          key: const Key('floor-all'),
+                          label: const Text('All'),
+                          selected: showAll,
+                          onSelected: (_) => ref
+                              .read(tablesViewProvider.notifier)
+                              .set(TablesViewNotifier.allFloors),
+                        ),
+                      ),
                       for (final f in m.floors)
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
                             label: Text(f.name),
-                            selected: f.id == floorId,
-                            onSelected: (_) => setState(() => _floorId = f.id),
+                            selected: !showAll && f.id == floorId,
+                            onSelected: (_) =>
+                                ref.read(tablesViewProvider.notifier).set(f.id),
                           ),
                         ),
                     ],
@@ -168,24 +196,46 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: () async => ref.invalidate(tablesProvider),
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 180,
-                          mainAxisExtent: 120,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
+                  child: showAll
+                      ? ListView(
+                          padding: const EdgeInsets.all(12),
+                          children: [
+                            for (final f in m.floors)
+                              if (m.tables.any((x) => x.floorId == f.id)) ...[
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    4,
+                                    8,
+                                    4,
+                                    8,
+                                  ),
+                                  child: Text(
+                                    f.name,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ),
+                                GridView(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  gridDelegate: grid,
+                                  children: [
+                                    for (final x in m.tables.where(
+                                      (x) => x.floorId == f.id,
+                                    ))
+                                      card(x),
+                                  ],
+                                ),
+                              ],
+                          ],
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.all(12),
+                          gridDelegate: grid,
+                          itemCount: tables.length,
+                          itemBuilder: (_, i) => card(tables[i]),
                         ),
-                    itemCount: tables.length,
-                    itemBuilder: (_, i) => _TableCard(
-                      table: tables[i],
-                      state: stateById[tables[i].id],
-                      onTap: canOrder
-                          ? () => _tapTable(tables[i], stateById[tables[i].id])
-                          : null,
-                    ),
-                  ),
                 ),
               ),
             ],

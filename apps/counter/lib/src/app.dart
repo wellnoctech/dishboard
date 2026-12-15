@@ -10,12 +10,13 @@ import 'shell.dart';
 import 'switch_business.dart';
 
 /// Root widget of the counter app.
-class CounterApp extends StatelessWidget {
+class CounterApp extends ConsumerWidget {
   const CounterApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
+      themeMode: ref.watch(themeModeProvider),
       title: 'DishBoard Counter',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),

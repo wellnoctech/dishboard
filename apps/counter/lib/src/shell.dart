@@ -104,7 +104,8 @@ class _CounterShellState extends ConsumerState<CounterShell> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const _StatusDots(),
-                      const SizedBox(height: 8),
+                      const ThemeButton(),
+                      const SizedBox(height: 4),
                       Tooltip(
                         message: '${staff.name} (${staff.role})',
                         child: CircleAvatar(

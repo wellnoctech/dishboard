@@ -1,4 +1,5 @@
 import 'package:dishboard_ui/dishboard_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -156,6 +157,61 @@ void main() {
     expect(find.byKey(const Key('bill')), findsNothing);
     expect(find.byKey(const Key('pay')), findsNothing);
     await h.dispose(tester);
+  });
+
+  testWidgets('All shows every floor at once, one floor shows just its own', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester);
+    await tester.runAsync(() async {
+      final f2 = await h.fixture.hub.catalog.addFloor('Terrace');
+      await h.fixture.hub.catalog.addTable(f2.id, 'R1');
+    });
+    await h.pump(tester, const TablesScreen());
+    expect(find.text('T1'), findsOneWidget);
+    expect(find.text('R1'), findsNothing); // first floor only
+
+    await tester.tap(find.byKey(const Key('floor-all')));
+    await tester.pump();
+    expect(find.text('T1'), findsOneWidget);
+    expect(find.text('R1'), findsOneWidget);
+    expect(find.text('Hall'), findsWidgets); // floor headings
+    expect(find.text('Terrace'), findsWidgets);
+
+    await tester.tap(find.text('Terrace').first);
+    await tester.pump();
+    expect(find.text('R1'), findsOneWidget);
+    expect(find.text('T1'), findsNothing);
+    await h.dispose(tester);
+  });
+
+  testWidgets('theme button switches between light and dark', (tester) async {
+    late WidgetRef captured;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: Consumer(
+          builder: (context, ref, _) {
+            captured = ref;
+            return MaterialApp(
+              themeMode: ref.watch(themeModeProvider),
+              theme: buildTheme(),
+              darkTheme: buildTheme(brightness: Brightness.dark),
+              home: const Scaffold(body: Center(child: ThemeButton())),
+            );
+          },
+        ),
+      ),
+    );
+    expect(captured.read(themeModeProvider), ThemeMode.system);
+    await tester.tap(find.byKey(const Key('theme-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(captured.read(themeModeProvider), ThemeMode.dark);
+    expect(
+      Theme.of(tester.element(find.byType(ThemeButton))).brightness,
+      Brightness.dark,
+    );
   });
 
   testWidgets('search narrows the menu', (tester) async {

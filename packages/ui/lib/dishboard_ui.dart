@@ -2,6 +2,7 @@
 library;
 
 export 'src/format.dart';
+export 'src/prefs.dart';
 export 'src/providers.dart';
 export 'src/screens/order_screen.dart';
 export 'src/screens/pin_login_screen.dart';
