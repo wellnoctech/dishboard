@@ -51,6 +51,9 @@ class HubConnection {
   }
 
   /// Pairs this phone using the code from the counter's QR code.
+  /// Name of the person this phone belongs to, set by [pair].
+  String? pairedStaffName;
+
   Future<String> pair(String code, String deviceName) async {
     final r = await _send(
       'POST',
@@ -59,6 +62,7 @@ class HubConnection {
       auth: false,
     );
     deviceToken = r['token'] as String;
+    pairedStaffName = r['staffName'] as String?;
     return deviceToken!;
   }
 

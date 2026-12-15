@@ -36,9 +36,7 @@ void main() {
   test('an unpaired phone is refused everywhere else', () async {
     await expectLater(
       conn.login('3333'),
-      throwsA(
-        isA<HubException>().having((e) => e.code, 'code', 'unauthorized'),
-      ),
+      throwsA(isA<HubException>().having((e) => e.code, 'code', 'device')),
     );
   });
 

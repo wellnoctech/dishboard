@@ -57,7 +57,7 @@ class Hub {
   final _events = StreamController<HubEvent>.broadcast();
   final _sessions = <String, StaffSession>{};
   final _failures = <DateTime>[];
-  final _pairingCodes = <String, DateTime>{};
+  final _pairingCodes = <String, ({DateTime expiry, String? staffId})>{};
   static final _rng = Random.secure();
 
   DateTime get now => db.clock();
@@ -80,7 +80,17 @@ class Hub {
         code: 'locked',
       );
     }
-    final staff = await access.findByPin(pin);
+    // A phone paired to a person only lets that person in.
+    final device = deviceId == null ? null : await access.getDevice(deviceId);
+    StaffData? staff;
+    if (device?.staffId != null) {
+      final owner = await access.getStaff(device!.staffId!);
+      if (owner != null && owner.active && access.pinMatches(owner, pin)) {
+        staff = owner;
+      }
+    } else {
+      staff = await access.findByPin(pin);
+    }
     if (staff == null) {
       _failures.add(now);
       throw HubException('Wrong PIN', code: 'unauthorized');
@@ -119,28 +129,41 @@ class Hub {
   // ---- pairing -------------------------------------------------------
 
   /// A short-lived one-time code shown as a QR code on the counter.
-  String createPairingCode() {
+  /// With [staffId], the phone that uses it belongs to that person.
+  String createPairingCode({String? staffId}) {
     final code = (100000 + _rng.nextInt(900000)).toString();
-    _pairingCodes[code] = now.add(const Duration(minutes: 10));
+    _pairingCodes[code] = (
+      expiry: now.add(const Duration(minutes: 10)),
+      staffId: staffId,
+    );
     return code;
   }
 
   /// Exchanges a pairing code for a device token. The code works once.
-  Future<({String deviceId, String token})> pairDevice(
+  Future<({String deviceId, String token, String? staffName})> pairDevice(
     String code,
     String deviceName,
   ) async {
-    final expiry = _pairingCodes.remove(code);
-    if (expiry == null || now.isAfter(expiry)) {
+    final entry = _pairingCodes.remove(code);
+    if (entry == null || now.isAfter(entry.expiry)) {
       throw HubException(
         'That pairing code is wrong or expired',
         code: 'unauthorized',
       );
     }
+    final staff = entry.staffId == null
+        ? null
+        : await access.getStaff(entry.staffId!);
+    if (entry.staffId != null && (staff == null || !staff.active)) {
+      throw HubException('That staff member is switched off or removed');
+    }
     final r = await access.pairDevice(
-      deviceName.trim().isEmpty ? 'Phone' : deviceName,
+      staff != null
+          ? "${staff.name}'s phone"
+          : (deviceName.trim().isEmpty ? 'Phone' : deviceName),
+      staffId: staff?.id,
     );
-    return (deviceId: r.device.id, token: r.token);
+    return (deviceId: r.device.id, token: r.token, staffName: staff?.name);
   }
 
   static String _randomToken() => List.generate(

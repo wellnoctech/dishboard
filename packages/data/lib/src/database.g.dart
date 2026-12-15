@@ -626,6 +626,17 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _staffIdMeta = const VerificationMeta(
+    'staffId',
+  );
+  @override
+  late final GeneratedColumn<String> staffId = GeneratedColumn<String>(
+    'staff_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _lastSeenAtMeta = const VerificationMeta(
     'lastSeenAt',
   );
@@ -656,6 +667,7 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     deletedAt,
     name,
     tokenHash,
+    staffId,
     lastSeenAt,
     revokedAt,
   ];
@@ -714,6 +726,12 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     } else if (isInserting) {
       context.missing(_tokenHashMeta);
     }
+    if (data.containsKey('staff_id')) {
+      context.handle(
+        _staffIdMeta,
+        staffId.isAcceptableOrUnknown(data['staff_id']!, _staffIdMeta),
+      );
+    }
     if (data.containsKey('last_seen_at')) {
       context.handle(
         _lastSeenAtMeta,
@@ -762,6 +780,10 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
         DriftSqlType.string,
         data['${effectivePrefix}token_hash'],
       )!,
+      staffId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}staff_id'],
+      ),
       lastSeenAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_seen_at'],
@@ -786,6 +808,9 @@ class Device extends DataClass implements Insertable<Device> {
   final DateTime? deletedAt;
   final String name;
   final String tokenHash;
+
+  /// The staff member this phone belongs to. Only they can sign in on it.
+  final String? staffId;
   final DateTime? lastSeenAt;
   final DateTime? revokedAt;
   const Device({
@@ -795,6 +820,7 @@ class Device extends DataClass implements Insertable<Device> {
     this.deletedAt,
     required this.name,
     required this.tokenHash,
+    this.staffId,
     this.lastSeenAt,
     this.revokedAt,
   });
@@ -809,6 +835,9 @@ class Device extends DataClass implements Insertable<Device> {
     }
     map['name'] = Variable<String>(name);
     map['token_hash'] = Variable<String>(tokenHash);
+    if (!nullToAbsent || staffId != null) {
+      map['staff_id'] = Variable<String>(staffId);
+    }
     if (!nullToAbsent || lastSeenAt != null) {
       map['last_seen_at'] = Variable<DateTime>(lastSeenAt);
     }
@@ -828,6 +857,9 @@ class Device extends DataClass implements Insertable<Device> {
           : Value(deletedAt),
       name: Value(name),
       tokenHash: Value(tokenHash),
+      staffId: staffId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(staffId),
       lastSeenAt: lastSeenAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSeenAt),
@@ -849,6 +881,7 @@ class Device extends DataClass implements Insertable<Device> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       name: serializer.fromJson<String>(json['name']),
       tokenHash: serializer.fromJson<String>(json['tokenHash']),
+      staffId: serializer.fromJson<String?>(json['staffId']),
       lastSeenAt: serializer.fromJson<DateTime?>(json['lastSeenAt']),
       revokedAt: serializer.fromJson<DateTime?>(json['revokedAt']),
     );
@@ -863,6 +896,7 @@ class Device extends DataClass implements Insertable<Device> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'name': serializer.toJson<String>(name),
       'tokenHash': serializer.toJson<String>(tokenHash),
+      'staffId': serializer.toJson<String?>(staffId),
       'lastSeenAt': serializer.toJson<DateTime?>(lastSeenAt),
       'revokedAt': serializer.toJson<DateTime?>(revokedAt),
     };
@@ -875,6 +909,7 @@ class Device extends DataClass implements Insertable<Device> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? name,
     String? tokenHash,
+    Value<String?> staffId = const Value.absent(),
     Value<DateTime?> lastSeenAt = const Value.absent(),
     Value<DateTime?> revokedAt = const Value.absent(),
   }) => Device(
@@ -884,6 +919,7 @@ class Device extends DataClass implements Insertable<Device> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     name: name ?? this.name,
     tokenHash: tokenHash ?? this.tokenHash,
+    staffId: staffId.present ? staffId.value : this.staffId,
     lastSeenAt: lastSeenAt.present ? lastSeenAt.value : this.lastSeenAt,
     revokedAt: revokedAt.present ? revokedAt.value : this.revokedAt,
   );
@@ -895,6 +931,7 @@ class Device extends DataClass implements Insertable<Device> {
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       name: data.name.present ? data.name.value : this.name,
       tokenHash: data.tokenHash.present ? data.tokenHash.value : this.tokenHash,
+      staffId: data.staffId.present ? data.staffId.value : this.staffId,
       lastSeenAt: data.lastSeenAt.present
           ? data.lastSeenAt.value
           : this.lastSeenAt,
@@ -911,6 +948,7 @@ class Device extends DataClass implements Insertable<Device> {
           ..write('deletedAt: $deletedAt, ')
           ..write('name: $name, ')
           ..write('tokenHash: $tokenHash, ')
+          ..write('staffId: $staffId, ')
           ..write('lastSeenAt: $lastSeenAt, ')
           ..write('revokedAt: $revokedAt')
           ..write(')'))
@@ -925,6 +963,7 @@ class Device extends DataClass implements Insertable<Device> {
     deletedAt,
     name,
     tokenHash,
+    staffId,
     lastSeenAt,
     revokedAt,
   );
@@ -938,6 +977,7 @@ class Device extends DataClass implements Insertable<Device> {
           other.deletedAt == this.deletedAt &&
           other.name == this.name &&
           other.tokenHash == this.tokenHash &&
+          other.staffId == this.staffId &&
           other.lastSeenAt == this.lastSeenAt &&
           other.revokedAt == this.revokedAt);
 }
@@ -949,6 +989,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
   final Value<DateTime?> deletedAt;
   final Value<String> name;
   final Value<String> tokenHash;
+  final Value<String?> staffId;
   final Value<DateTime?> lastSeenAt;
   final Value<DateTime?> revokedAt;
   final Value<int> rowid;
@@ -959,6 +1000,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.deletedAt = const Value.absent(),
     this.name = const Value.absent(),
     this.tokenHash = const Value.absent(),
+    this.staffId = const Value.absent(),
     this.lastSeenAt = const Value.absent(),
     this.revokedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -970,6 +1012,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.deletedAt = const Value.absent(),
     required String name,
     required String tokenHash,
+    this.staffId = const Value.absent(),
     this.lastSeenAt = const Value.absent(),
     this.revokedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -985,6 +1028,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Expression<DateTime>? deletedAt,
     Expression<String>? name,
     Expression<String>? tokenHash,
+    Expression<String>? staffId,
     Expression<DateTime>? lastSeenAt,
     Expression<DateTime>? revokedAt,
     Expression<int>? rowid,
@@ -996,6 +1040,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (name != null) 'name': name,
       if (tokenHash != null) 'token_hash': tokenHash,
+      if (staffId != null) 'staff_id': staffId,
       if (lastSeenAt != null) 'last_seen_at': lastSeenAt,
       if (revokedAt != null) 'revoked_at': revokedAt,
       if (rowid != null) 'rowid': rowid,
@@ -1009,6 +1054,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Value<DateTime?>? deletedAt,
     Value<String>? name,
     Value<String>? tokenHash,
+    Value<String?>? staffId,
     Value<DateTime?>? lastSeenAt,
     Value<DateTime?>? revokedAt,
     Value<int>? rowid,
@@ -1020,6 +1066,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       deletedAt: deletedAt ?? this.deletedAt,
       name: name ?? this.name,
       tokenHash: tokenHash ?? this.tokenHash,
+      staffId: staffId ?? this.staffId,
       lastSeenAt: lastSeenAt ?? this.lastSeenAt,
       revokedAt: revokedAt ?? this.revokedAt,
       rowid: rowid ?? this.rowid,
@@ -1047,6 +1094,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     if (tokenHash.present) {
       map['token_hash'] = Variable<String>(tokenHash.value);
     }
+    if (staffId.present) {
+      map['staff_id'] = Variable<String>(staffId.value);
+    }
     if (lastSeenAt.present) {
       map['last_seen_at'] = Variable<DateTime>(lastSeenAt.value);
     }
@@ -1068,6 +1118,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
           ..write('deletedAt: $deletedAt, ')
           ..write('name: $name, ')
           ..write('tokenHash: $tokenHash, ')
+          ..write('staffId: $staffId, ')
           ..write('lastSeenAt: $lastSeenAt, ')
           ..write('revokedAt: $revokedAt, ')
           ..write('rowid: $rowid')
@@ -11196,6 +11247,7 @@ typedef $$DevicesTableCreateCompanionBuilder = DevicesCompanion Function({
   Value<DateTime?> deletedAt,
   required String name,
   required String tokenHash,
+  Value<String?> staffId,
   Value<DateTime?> lastSeenAt,
   Value<DateTime?> revokedAt,
   Value<int> rowid,
@@ -11207,6 +11259,7 @@ typedef $$DevicesTableUpdateCompanionBuilder = DevicesCompanion Function({
   Value<DateTime?> deletedAt,
   Value<String> name,
   Value<String> tokenHash,
+  Value<String?> staffId,
   Value<DateTime?> lastSeenAt,
   Value<DateTime?> revokedAt,
   Value<int> rowid,
@@ -11248,6 +11301,11 @@ class $$DevicesTableFilterComposer
 
   ColumnFilters<String> get tokenHash => $composableBuilder(
     column: $table.tokenHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get staffId => $composableBuilder(
+    column: $table.staffId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11301,6 +11359,11 @@ class $$DevicesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get staffId => $composableBuilder(
+    column: $table.staffId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get lastSeenAt => $composableBuilder(
     column: $table.lastSeenAt,
     builder: (column) => ColumnOrderings(column),
@@ -11338,6 +11401,9 @@ class $$DevicesTableAnnotationComposer
 
   GeneratedColumn<String> get tokenHash =>
       $composableBuilder(column: $table.tokenHash, builder: (column) => column);
+
+  GeneratedColumn<String> get staffId =>
+      $composableBuilder(column: $table.staffId, builder: (column) => column);
 
   GeneratedColumn<DateTime> get lastSeenAt => $composableBuilder(
     column: $table.lastSeenAt,
@@ -11382,6 +11448,7 @@ class $$DevicesTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> tokenHash = const Value.absent(),
+                Value<String?> staffId = const Value.absent(),
                 Value<DateTime?> lastSeenAt = const Value.absent(),
                 Value<DateTime?> revokedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -11392,6 +11459,7 @@ class $$DevicesTableTableManager
                 deletedAt: deletedAt,
                 name: name,
                 tokenHash: tokenHash,
+                staffId: staffId,
                 lastSeenAt: lastSeenAt,
                 revokedAt: revokedAt,
                 rowid: rowid,
@@ -11404,6 +11472,7 @@ class $$DevicesTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String name,
                 required String tokenHash,
+                Value<String?> staffId = const Value.absent(),
                 Value<DateTime?> lastSeenAt = const Value.absent(),
                 Value<DateTime?> revokedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -11414,6 +11483,7 @@ class $$DevicesTableTableManager
                 deletedAt: deletedAt,
                 name: name,
                 tokenHash: tokenHash,
+                staffId: staffId,
                 lastSeenAt: lastSeenAt,
                 revokedAt: revokedAt,
                 rowid: rowid,

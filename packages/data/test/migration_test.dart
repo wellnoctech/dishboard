@@ -16,6 +16,7 @@ void main() {
     await fresh.close();
     final raw = sqlite3.open(file.path);
     raw.execute('ALTER TABLE customers DROP COLUMN place');
+    raw.execute('ALTER TABLE devices DROP COLUMN staff_id');
     raw.execute('PRAGMA user_version = 1');
     raw.close();
 

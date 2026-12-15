@@ -79,6 +79,53 @@ void main() {
         throwsA(isA<HubException>()),
       );
     });
+
+    test(
+      'a phone belongs to one person and only their PIN works on it',
+      () async {
+        final anas = (await f.hub.access.listStaff()).firstWhere(
+          (s) => s.name == 'Anas',
+        );
+        final r = await f.hub.pairDevice(
+          f.hub.createPairingCode(staffId: anas.id),
+          'ignored name',
+        );
+        expect(r.staffName, 'Anas');
+        // The owner's PIN does not work on Anas's phone...
+        await expectLater(
+          f.hub.loginWithPin('1111', deviceId: r.deviceId),
+          throwsA(isA<HubException>()),
+        );
+        // ...his own does, and it signs in as him.
+        final api = await f.hub.loginWithPin('3333', deviceId: r.deviceId);
+        expect(api.session.staff.name, 'Anas');
+      },
+    );
+
+    test('pairing again replaces the person\'s old phone', () async {
+      final anas = (await f.hub.access.listStaff()).firstWhere(
+        (s) => s.name == 'Anas',
+      );
+      final first = await f.hub.pairDevice(
+        f.hub.createPairingCode(staffId: anas.id),
+        'x',
+      );
+      final second = await f.hub.pairDevice(
+        f.hub.createPairingCode(staffId: anas.id),
+        'x',
+      );
+      expect(await f.hub.access.authenticateDevice(first.token), isNull);
+      expect(await f.hub.access.authenticateDevice(second.token), isNotNull);
+    });
+
+    test('a switched-off person cannot be paired', () async {
+      final anas = (await f.hub.access.listStaff()).firstWhere(
+        (s) => s.name == 'Anas',
+      );
+      final code = f.hub.createPairingCode(staffId: anas.id);
+      await f.hub.access.updateStaff(anas.id, active: false);
+      expect(() => f.hub.pairDevice(code, 'x'), throwsA(isA<HubException>()));
+    });
   });
 
   group('permissions', () {

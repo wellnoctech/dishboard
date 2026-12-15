@@ -22,6 +22,9 @@ class Staff extends Table with Tracked {
 class Devices extends Table with Tracked {
   TextColumn get name => text()();
   TextColumn get tokenHash => text().unique()();
+
+  /// The staff member this phone belongs to. Only they can sign in on it.
+  TextColumn get staffId => text().nullable()();
   DateTimeColumn get lastSeenAt => dateTime().nullable()();
   DateTimeColumn get revokedAt => dateTime().nullable()();
 }

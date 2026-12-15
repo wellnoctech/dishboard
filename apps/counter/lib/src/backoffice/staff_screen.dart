@@ -1,9 +1,11 @@
 import 'package:dishboard_data/dishboard_data.dart';
 import 'package:dishboard_domain/dishboard_domain.dart';
+import 'package:dishboard_ui/dishboard_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../runtime.dart';
+import 'pair_phone_dialog.dart';
 
 /// Waiters, cashiers, managers and their PINs.
 class StaffScreen extends ConsumerStatefulWidget {
@@ -14,6 +16,7 @@ class StaffScreen extends ConsumerStatefulWidget {
 
 class _StaffScreenState extends ConsumerState<StaffScreen> {
   List<StaffData> _staff = [];
+  Map<String, Device> _phones = {};
 
   @override
   void initState() {
@@ -26,7 +29,16 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
         .read(hubProvider)
         .access
         .listStaff(includeInactive: true);
-    if (mounted) setState(() => _staff = s);
+    final devices = await ref.read(hubProvider).access.listDevices();
+    if (mounted) {
+      setState(() {
+        _staff = s;
+        _phones = {
+          for (final d in devices)
+            if (d.staffId != null && d.revokedAt == null) d.staffId!: d,
+        };
+      });
+    }
   }
 
   Future<void> _edit([StaffData? s]) async {
@@ -167,21 +179,63 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
             title: Text(s.name + (s.id == meId ? ' (you)' : '')),
             subtitle: Text(
               _roleLabel(Role.fromName(s.role)) +
-                  (s.active ? '' : ' · switched off'),
+                  (s.active ? '' : ' · switched off') +
+                  (_phones[s.id] == null ? '' : ' · phone connected'),
             ),
             onTap: () => _edit(s),
-            trailing: s.id == meId
-                ? null
-                : Switch(
-                    value: s.active,
-                    onChanged: (v) async {
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.active)
+                  TextButton.icon(
+                    key: Key('phone-${s.name}'),
+                    onPressed: () async {
+                      await showPairPhoneDialog(context, ref, s);
+                      await _load();
+                    },
+                    icon: const Icon(Icons.qr_code_2),
+                    label: Text(
+                      _phones[s.id] == null ? 'Connect phone' : 'Reconnect',
+                    ),
+                  ),
+                if (_phones[s.id] != null)
+                  IconButton(
+                    tooltip: 'Disconnect phone',
+                    icon: const Icon(Icons.phonelink_erase),
+                    onPressed: () async {
+                      final ok = await confirm(
+                        context,
+                        "Disconnect ${s.name}'s phone?",
+                        'The phone will have to be connected again with a new QR code.',
+                        yes: 'Disconnect',
+                        danger: true,
+                      );
+                      if (!ok) return;
                       await ref
                           .read(hubProvider)
                           .access
-                          .updateStaff(s.id, active: v, actor: meId);
+                          .revokeDevice(_phones[s.id]!.id, actor: meId);
                       await _load();
                     },
                   ),
+                if (s.id != meId)
+                  Switch(
+                    value: s.active,
+                    onChanged: (v) async {
+                      final access = ref.read(hubProvider).access;
+                      await access.updateStaff(s.id, active: v, actor: meId);
+                      // Switching someone off also disconnects their phone.
+                      if (!v && _phones[s.id] != null) {
+                        await access.revokeDevice(
+                          _phones[s.id]!.id,
+                          actor: meId,
+                        );
+                      }
+                      await _load();
+                    },
+                  ),
+              ],
+            ),
           );
         },
       ),

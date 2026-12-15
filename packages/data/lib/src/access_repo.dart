@@ -124,6 +124,10 @@ class AccessRepo {
     return q.get();
   }
 
+  /// Whether [pin] is the PIN of [s].
+  bool pinMatches(StaffData s, String pin) =>
+      _hashPin(pin, s.pinSalt) == s.pinHash;
+
   /// Finds the active staff member whose PIN this is, or null.
   Future<StaffData?> findByPin(String pin) async {
     final all = await listStaff();
@@ -153,9 +157,24 @@ class AccessRepo {
   /// the QR code) and stored only as a hash.
   Future<({Device device, String token})> pairDevice(
     String name, {
+    String? staffId,
     String? actor,
   }) {
     return _db.transaction(() async {
+      // One phone per person: pairing again replaces their old phone.
+      if (staffId != null) {
+        final old =
+            await (_db.select(_db.devices)..where(
+                  (t) =>
+                      t.staffId.equals(staffId) &
+                      t.revokedAt.isNull() &
+                      t.deletedAt.isNull(),
+                ))
+                .get();
+        for (final d in old) {
+          await revokeDevice(d.id, actor: actor);
+        }
+      }
       final id = newId();
       final token = _randomHex(24);
       await _db
@@ -165,6 +184,7 @@ class AccessRepo {
               id: id,
               name: name.trim(),
               tokenHash: _tokenHash(token),
+              staffId: Value(staffId),
               createdAt: _now,
               updatedAt: _now,
             ),
@@ -173,6 +193,7 @@ class AccessRepo {
       await _db.track('devices', id, 'upsert', {
         'id': id,
         'name': row!.name,
+        'staffId': staffId,
         'createdAt': row.createdAt.toIso8601String(),
       });
       await _db.audit(

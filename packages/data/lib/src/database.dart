@@ -60,7 +60,7 @@ class HubDatabase extends _$HubDatabase {
   final Clock clock;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -85,6 +85,8 @@ class HubDatabase extends _$HubDatabase {
     onUpgrade: (m, from, to) async {
       // Version 2: customers get a "place".
       if (from < 2) await m.addColumn(customers, customers.place);
+      // Version 3: phones belong to a staff member.
+      if (from < 3) await m.addColumn(devices, devices.staffId);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

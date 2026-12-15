@@ -86,6 +86,7 @@ class HubServer {
         'deviceId': res.deviceId,
         'token': res.token,
         'hubName': hub.hubName,
+        'staffName': res.staffName,
       });
     });
 
@@ -428,8 +429,8 @@ class HubServer {
     final d = await hub.access.authenticateDevice(token);
     if (d == null) {
       throw HubException(
-        'This phone is not paired with the counter',
-        code: 'unauthorized',
+        'This phone was removed from the counter. Pair it again.',
+        code: 'device',
       );
     }
     return d.id;
@@ -447,7 +448,7 @@ class HubServer {
   }
 
   static int _status(String code) => switch (code) {
-    'unauthorized' => 401,
+    'unauthorized' || 'device' => 401,
     'locked' => 429,
     'forbidden' => 403,
     'notFound' => 404,

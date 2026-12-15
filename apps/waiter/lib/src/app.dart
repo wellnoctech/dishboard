@@ -20,7 +20,7 @@ class WaiterApp extends ConsumerWidget {
       ),
       Stage.unpaired => PairScreen(notice: s.notice),
       Stage.signedOut => PinLoginScreen(
-        title: 'DishBoard',
+        title: s.staffName == null ? 'DishBoard' : 'Hi, ${s.staffName}',
         subtitle: 'Enter your PIN',
         onSubmit: ref.read(waiterProvider.notifier).login,
       ),

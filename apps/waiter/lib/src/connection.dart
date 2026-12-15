@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// What the phone remembers about its counter.
 class SavedHub {
-  const SavedHub(this.host, this.port, this.token);
+  const SavedHub(this.host, this.port, this.token, [this.staffName]);
+  final String? staffName;
   final String host;
   final int port;
   final String token;
@@ -15,6 +16,7 @@ class HubStore {
   static const _host = 'hub.host';
   static const _port = 'hub.port';
   static const _token = 'hub.token';
+  static const _staff = 'hub.staffName';
 
   Future<SavedHub?> load() async {
     final p = await SharedPreferences.getInstance();
@@ -22,7 +24,7 @@ class HubStore {
     final t = p.getString(_token);
     final port = p.getInt(_port);
     if (h == null || t == null || port == null) return null;
-    return SavedHub(h, port, t);
+    return SavedHub(h, port, t, p.getString(_staff));
   }
 
   Future<void> save(SavedHub s) async {
@@ -30,6 +32,11 @@ class HubStore {
     await p.setString(_host, s.host);
     await p.setInt(_port, s.port);
     await p.setString(_token, s.token);
+    if (s.staffName == null) {
+      await p.remove(_staff);
+    } else {
+      await p.setString(_staff, s.staffName!);
+    }
   }
 
   Future<void> clear() async {
@@ -37,13 +44,21 @@ class HubStore {
     await p.remove(_host);
     await p.remove(_port);
     await p.remove(_token);
+    await p.remove(_staff);
   }
 }
 
 enum Stage { loading, unpaired, signedOut, signedIn }
 
 class WaiterState {
-  const WaiterState(this.stage, {this.conn, this.api, this.notice});
+  const WaiterState(
+    this.stage, {
+    this.conn,
+    this.api,
+    this.notice,
+    this.staffName,
+  });
+  final String? staffName;
   final Stage stage;
   final HubConnection? conn;
   final RemoteHubApi? api;
@@ -68,6 +83,7 @@ class WaiterController extends Notifier<WaiterState> {
     }
     state = WaiterState(
       Stage.signedOut,
+      staffName: saved.staffName,
       conn: HubConnection(
         HubAddress(saved.host, saved.port),
         deviceToken: saved.token,
@@ -87,8 +103,12 @@ class WaiterController extends Notifier<WaiterState> {
     try {
       await conn.ping();
       final token = await conn.pair(code, deviceName);
-      await store.save(SavedHub(host, port, token));
-      state = WaiterState(Stage.signedOut, conn: conn);
+      await store.save(SavedHub(host, port, token, conn.pairedStaffName));
+      state = WaiterState(
+        Stage.signedOut,
+        conn: conn,
+        staffName: conn.pairedStaffName,
+      );
       return null;
     } on HubException catch (e) {
       return e.message;
@@ -100,7 +120,12 @@ class WaiterController extends Notifier<WaiterState> {
     if (conn == null) return 'Not paired';
     try {
       final api = await conn.login(pin);
-      state = WaiterState(Stage.signedIn, conn: conn, api: api);
+      state = WaiterState(
+        Stage.signedIn,
+        conn: conn,
+        api: api,
+        staffName: state.staffName,
+      );
       return null;
     } on HubException catch (e) {
       if (e.code == 'device') {
@@ -117,7 +142,11 @@ class WaiterController extends Notifier<WaiterState> {
   }
 
   void signOut() {
-    state = WaiterState(Stage.signedOut, conn: state.conn);
+    state = WaiterState(
+      Stage.signedOut,
+      conn: state.conn,
+      staffName: state.staffName,
+    );
   }
 
   Future<void> unpair() async {
