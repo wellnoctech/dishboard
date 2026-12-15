@@ -148,7 +148,7 @@ class TextReceiptRenderer implements ReceiptRenderer {
       // the customer types the amount themselves after scanning.
       p
         ..align(TextAlign.center)
-        ..line('Scan to pay')
+        ..line('Scan to pay, enter the amount')
         ..qr(
           'upi://pay?pa=${s.upiId}&pn=${Uri.encodeComponent(s.restaurantName)}&cu=INR',
         )
