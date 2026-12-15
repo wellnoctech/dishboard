@@ -375,6 +375,22 @@ class LocalHubApi implements HubApi {
   }
 
   @override
+  Future<bool> discardIfEmpty(String orderId) {
+    _need(Permission.takeOrders);
+    return _run(() async {
+      final n = await _hub.orders.discardEmptyOrders(
+        orderId: orderId,
+        actor: _staff.id,
+      );
+      if (n > 0) {
+        _hub.emit(HubEvent('order', orderId: orderId));
+        _hub.emit(const HubEvent('tables'));
+      }
+      return n > 0;
+    });
+  }
+
+  @override
   Future<void> reprintBill(String orderId) {
     _need(Permission.reprintBill);
     return _run(() => _hub.orders.reprintBill(orderId, actor: _staff.id));

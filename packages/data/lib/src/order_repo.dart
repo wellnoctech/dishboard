@@ -139,9 +139,46 @@ class OrderRepo {
   }
 
   /// Live state of every table, derived from its orders.
+  /// Open orders nobody has acted on: no items left, no KOT ever sent, no
+  /// payment. They are leftovers from someone opening a table and leaving.
+  Future<Set<String>> emptyOrderIds({String? tableId}) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT o.id FROM orders o '
+          "WHERE o.status = 'open' AND o.deleted_at IS NULL "
+          '${tableId == null ? '' : 'AND o.table_id = ? '}'
+          'AND NOT EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id '
+          "AND i.status != 'cancelled' AND i.deleted_at IS NULL) "
+          'AND NOT EXISTS (SELECT 1 FROM kots k WHERE k.order_id = o.id) '
+          'AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id)',
+          variables: [if (tableId != null) Variable<String>(tableId)],
+        )
+        .get();
+    return {for (final r in rows) r.read<String>('id')};
+  }
+
+  /// Cancels empty leftover orders (one, one table's, or all) so the table
+  /// is free again. Returns how many were discarded.
+  Future<int> discardEmptyOrders({
+    String? orderId,
+    String? tableId,
+    String? actor,
+  }) async {
+    var ids = await emptyOrderIds(tableId: tableId);
+    if (orderId != null) ids = ids.intersection({orderId});
+    for (final id in ids) {
+      await voidOrder(id, 'Empty order discarded', actor: actor);
+    }
+    return ids.length;
+  }
+
   Future<List<TableState>> tableStates() async {
     final tables = await _catalog.tables();
-    final active = await activeOrders();
+    final empty = await emptyOrderIds();
+    final active = [
+      for (final o in await activeOrders())
+        if (!empty.contains(o.id)) o,
+    ];
     final result = <TableState>[];
     for (final t in tables) {
       final here = active.where((o) => o.tableId == t.id).toList();

@@ -268,6 +268,13 @@ class HubServer {
       ),
     );
     r.post(
+      '/api/orders/<id>/discard-empty',
+      _p1(
+        auth: true,
+        (c, p) async => {'discarded': await c.a.discardIfEmpty(p[0])},
+      ),
+    );
+    r.post(
       '/api/orders/<id>/reprint',
       _p1(auth: true, (c, p) async {
         await c.a.reprintBill(p[0]);

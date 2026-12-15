@@ -57,6 +57,10 @@ abstract interface class HubApi {
   Future<OrderDto> reopen(String orderId);
   Future<OrderDto> pay(String orderId, List<PaymentDto> payments);
   Future<OrderDto> voidOrder(String orderId, String reason);
+
+  /// Cancels the order if nothing was ever ordered on it (so the table goes
+  /// back to free). Returns whether it was discarded.
+  Future<bool> discardIfEmpty(String orderId);
   Future<void> reprintBill(String orderId);
 
   Future<List<CustomerDto>> searchCustomers(String query);

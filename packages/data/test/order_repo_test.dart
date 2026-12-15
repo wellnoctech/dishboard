@@ -507,6 +507,46 @@ void main() {
     });
   });
 
+  group('abandoned tables', () {
+    test('an order with nothing ordered leaves its table free', () async {
+      final o = await dineIn(tableA);
+      final item = await orders.addItem(o.id, tea);
+      await orders.cancelItem(item.id, 'changed mind');
+      var state = (await orders.tableStates()).firstWhere(
+        (s) => s.table.id == tableA,
+      );
+      expect(state.orderIds, isEmpty); // shows free straight away
+
+      expect(await orders.discardEmptyOrders(orderId: o.id), 1);
+      expect((await orders.getOrder(o.id))!.status, 'voided');
+      // A fresh order on that table works and is a different order.
+      final again = await dineIn(tableA);
+      expect(again.id, isNot(o.id));
+      state = (await orders.tableStates()).firstWhere(
+        (s) => s.table.id == tableA,
+      );
+      expect(state.orderIds, isEmpty); // still empty, still free
+    });
+
+    test('an order the kitchen was told about is never discarded', () async {
+      final o = await dineIn(tableA);
+      await orders.addItem(o.id, tea);
+      await orders.sendKot(o.id);
+      expect(await orders.discardEmptyOrders(), 0);
+      final items = await orders.itemsOf(o.id);
+      await orders.cancelItem(items.single.id, 'customer left');
+      // Cooking may have started: it stays open until someone voids it.
+      expect(await orders.discardEmptyOrders(), 0);
+      expect((await orders.getOrder(o.id))!.status, 'open');
+    });
+
+    test('an order with items is never discarded', () async {
+      final o = await dineIn(tableA);
+      await orders.addItem(o.id, tea);
+      expect(await orders.discardEmptyOrders(), 0);
+    });
+  });
+
   test('printer ids exist', () {
     expect(kitchenPrinter, isNotEmpty);
     expect(billPrinter, isNotEmpty);

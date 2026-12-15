@@ -306,6 +306,10 @@ class RemoteHubApi implements HubApi {
       _order(_post('/api/orders/$orderId/void', {'reason': reason}));
 
   @override
+  Future<bool> discardIfEmpty(String orderId) async =>
+      (await _post('/api/orders/$orderId/discard-empty'))['discarded'] == true;
+
+  @override
   Future<void> reprintBill(String orderId) async {
     await _post('/api/orders/$orderId/reprint');
   }

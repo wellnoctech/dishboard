@@ -213,71 +213,85 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       onMenuAction: (a) => _menuAction(a, order, menu),
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_title(menu, order)),
-        actions: [
-          if (order.customerName != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Chip(
-                avatar: const Icon(Icons.person, size: 16),
-                label: Text(order.customerName!),
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _discardIfEmpty();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_title(menu, order)),
+          actions: [
+            if (order.customerName != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Chip(
+                  avatar: const Icon(Icons.person, size: 16),
+                  label: Text(order.customerName!),
+                ),
               ),
-            ),
-          if (order.id.isNotEmpty &&
-              (!order.isOpen && !order.isBilled || _can('takeOrders')))
-            _OrderMenu(
-              order: order,
-              can: _can,
-              onSelected: (a) => _menuAction(a, order, menu),
-            ),
-        ],
-      ),
-      body: wide
-          ? Row(
-              children: [
-                Expanded(flex: 3, child: menuPane),
-                const VerticalDivider(width: 1),
-                SizedBox(width: 420, child: cartPane),
-              ],
-            )
-          : Column(
-              children: [
-                Expanded(child: menuPane),
-                _PhoneBar(
-                  order: order,
-                  onOpen: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => Scaffold(
-                        appBar: AppBar(title: Text(_title(menu, order))),
-                        body: ValueListenableBuilder<OrderDto?>(
-                          valueListenable: _orderN,
-                          builder: (ctx, current, _) => _CartPane(
-                            order: current ?? order,
-                            menu: menu,
-                            can: _can,
-                            onQty: cartPane.onQty,
-                            onNote: cartPane.onNote,
-                            onCancelItem: cartPane.onCancelItem,
-                            onSendKot: () async {
-                              await _act(() => _api.sendKot(order.id));
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            },
-                            onBill: cartPane.onBill,
-                            onReopen: cartPane.onReopen,
-                            onPay: _pay,
-                            onReprint: cartPane.onReprint,
-                            onMenuAction: cartPane.onMenuAction,
+            if (order.id.isNotEmpty &&
+                (!order.isOpen && !order.isBilled || _can('takeOrders')))
+              _OrderMenu(
+                order: order,
+                can: _can,
+                onSelected: (a) => _menuAction(a, order, menu),
+              ),
+          ],
+        ),
+        body: wide
+            ? Row(
+                children: [
+                  Expanded(flex: 3, child: menuPane),
+                  const VerticalDivider(width: 1),
+                  SizedBox(width: 420, child: cartPane),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(child: menuPane),
+                  _PhoneBar(
+                    order: order,
+                    onOpen: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(title: Text(_title(menu, order))),
+                          body: ValueListenableBuilder<OrderDto?>(
+                            valueListenable: _orderN,
+                            builder: (ctx, current, _) => _CartPane(
+                              order: current ?? order,
+                              menu: menu,
+                              can: _can,
+                              onQty: cartPane.onQty,
+                              onNote: cartPane.onNote,
+                              onCancelItem: cartPane.onCancelItem,
+                              onSendKot: () async {
+                                await _act(() => _api.sendKot(order.id));
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                              onBill: cartPane.onBill,
+                              onReopen: cartPane.onReopen,
+                              onPay: _pay,
+                              onReprint: cartPane.onReprint,
+                              onMenuAction: cartPane.onMenuAction,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
+  }
+
+  /// Leaving an order nobody ordered anything on frees its table again.
+  void _discardIfEmpty() {
+    final o = _order;
+    if (_id == null || _id!.isEmpty || o == null || !o.isOpen) return;
+    if (o.liveItems.isNotEmpty) return;
+    // Not awaited: the hub tells everyone the table changed.
+    unawaited(_api.discardIfEmpty(_id!).then((_) {}, onError: (Object _) {}));
   }
 
   Future<void> _pay() async {

@@ -73,6 +73,28 @@ void main() {
     await h.dispose(tester);
   });
 
+  testWidgets('adding then removing the only item leaves the table free', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+    expect(await h.api.activeOrders(), hasLength(1));
+
+    await tester.tap(find.byIcon(Icons.remove_circle_outline));
+    await h.settle(tester);
+    await tester.pageBack();
+    await h.settle(tester);
+
+    expect(find.text('Free'), findsNWidgets(3)); // legend + both tables
+    final left = await h.api.activeOrders();
+    expect(left.where((o) => o.liveItems.isEmpty), isEmpty);
+    await h.dispose(tester);
+  });
+
   testWidgets('quick customer: name, phone and place from the order', (
     tester,
   ) async {

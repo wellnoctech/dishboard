@@ -53,6 +53,8 @@ class CounterRuntime {
     }
 
     final rt = CounterRuntime._(hub, server, discovery, dataDir);
+    // Empty orders left over from before (a crash, a phone that vanished).
+    await hub.orders.discardEmptyOrders();
     hub.printWorker.start();
     await rt.configureSync();
     rt._backupTimer = Timer.periodic(
