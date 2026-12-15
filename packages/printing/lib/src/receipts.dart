@@ -144,12 +144,13 @@ class TextReceiptRenderer implements ReceiptRenderer {
       ..bold(false)
       ..rule('=');
     if (s.upiId.isNotEmpty) {
-      final amount = ((d['grandTotal'] as int) / 100).toStringAsFixed(2);
+      // No amount in the code: UPI apps reject some pre-filled amounts, so
+      // the customer types the amount themselves after scanning.
       p
         ..align(TextAlign.center)
         ..line('Scan to pay')
         ..qr(
-          'upi://pay?pa=${s.upiId}&pn=${Uri.encodeComponent(s.restaurantName)}&am=$amount&cu=INR',
+          'upi://pay?pa=${s.upiId}&pn=${Uri.encodeComponent(s.restaurantName)}&cu=INR',
         )
         ..align(TextAlign.left);
     }

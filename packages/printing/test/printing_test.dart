@@ -129,6 +129,7 @@ void main() {
       expect(text, contains('360.00'));
       expect(text, contains('TOTAL'));
       expect(text, contains('upi://pay?pa=meelad@upi'));
+      expect(text, isNot(contains('am='))); // the customer enters the amount
     });
 
     test('a printer that is off keeps the job and retries later', () async {
