@@ -287,17 +287,22 @@ class RemoteHubApi implements HubApi {
       _order(_post('/api/orders/$orderId/split', {'parts': parts}));
 
   @override
-  Future<OrderDto> bill(String orderId) =>
-      _order(_post('/api/orders/$orderId/bill'));
+  Future<OrderDto> bill(String orderId, {bool print = true}) =>
+      _order(_post('/api/orders/$orderId/bill', {'print': print}));
 
   @override
   Future<OrderDto> reopen(String orderId) =>
       _order(_post('/api/orders/$orderId/reopen'));
 
   @override
-  Future<OrderDto> pay(String orderId, List<PaymentDto> payments) => _order(
+  Future<OrderDto> pay(
+    String orderId,
+    List<PaymentDto> payments, {
+    bool printBill = true,
+  }) => _order(
     _post('/api/orders/$orderId/pay', {
       'payments': [for (final p in payments) p.toJson()],
+      'printBill': printBill,
     }),
   );
 

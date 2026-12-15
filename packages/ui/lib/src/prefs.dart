@@ -72,6 +72,31 @@ final tablesViewProvider = NotifierProvider<TablesViewNotifier, String?>(
   TablesViewNotifier.new,
 );
 
+/// Whether paying an unprinted bill prints it. Remembered between runs.
+class PrintBillOnPayNotifier extends Notifier<bool> {
+  static const _key = 'ui.printBillOnPay';
+
+  @override
+  bool build() {
+    _load();
+    return true;
+  }
+
+  Future<void> _load() async {
+    final v = await _Prefs.read(_key);
+    if (v != null) state = v == 'true';
+  }
+
+  void set(bool v) {
+    state = v;
+    _Prefs.write(_key, '$v');
+  }
+}
+
+final printBillOnPayProvider = NotifierProvider<PrintBillOnPayNotifier, bool>(
+  PrintBillOnPayNotifier.new,
+);
+
 /// App bar button to pick the theme.
 class ThemeButton extends ConsumerWidget {
   const ThemeButton({super.key});

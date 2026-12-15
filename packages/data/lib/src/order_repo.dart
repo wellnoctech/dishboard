@@ -438,7 +438,11 @@ class OrderRepo {
       throw RuleViolation('Discount cannot be negative');
     }
     return _db.transaction(() async {
-      await _requireEditable(orderId);
+      final order = await _requireNotFinal(orderId);
+      if (order.status != OrderStatus.open.name &&
+          order.status != OrderStatus.billed.name) {
+        throw RuleViolation('This order is closed');
+      }
       await (_db.update(_db.orders)..where((t) => t.id.equals(orderId))).write(
         OrdersCompanion(
           discountPercentBp: Value(percentBp == 0 ? null : percentBp),
@@ -448,6 +452,29 @@ class OrderRepo {
           updatedAt: Value(_now),
         ),
       );
+      if (order.status == OrderStatus.billed.name) {
+        // The bill keeps its invoice number but shows the new amount.
+        final fresh = (await _require(orderId));
+        final items = await itemsOf(orderId);
+        final live = items
+            .where((i) => i.status != ItemStatus.cancelled.name)
+            .toList();
+        await (_db.update(
+          _db.orders,
+        )..where((t) => t.id.equals(orderId))).write(
+          OrdersCompanion(
+            billSnapshot: Value(
+              await _snapshot(
+                fresh,
+                await _totals(fresh, items),
+                live,
+                fresh.invoiceNo!,
+                fresh.billedAt ?? _now,
+              ),
+            ),
+          ),
+        );
+      }
       await _db.audit(
         'order.discount',
         actor: actor,
@@ -783,7 +810,7 @@ class OrderRepo {
 
   /// Freezes the totals, assigns the invoice number (once) and queues the
   /// bill print. Calling it again on a billed order returns it unchanged.
-  Future<Order> bill(String orderId, {String? actor}) {
+  Future<Order> bill(String orderId, {String? actor, bool print = true}) {
     return _db.transaction(() async {
       final order = await _requireNotFinal(orderId);
       if (order.status == OrderStatus.billed.name) return order;
@@ -815,18 +842,12 @@ class OrderRepo {
           invoiceNo: Value(invoiceNo),
           billedAt: Value(_now),
           billSnapshot: Value(
-            jsonEncode(
-              _totalsJson(totals, live)
-                ..['invoiceNo'] = invoiceNo
-                ..['orderNo'] = order.orderNo
-                ..['table'] = await _tableName(order.tableId)
-                ..['billedAt'] = _now.toIso8601String(),
-            ),
+            await _snapshot(order, totals, live, invoiceNo, _now),
           ),
           updatedAt: Value(_now),
         ),
       );
-      await _queueBillPrint(orderId);
+      if (print) await _queueBillPrint(orderId);
       await _db.audit(
         'order.bill',
         actor: actor,
@@ -838,6 +859,20 @@ class OrderRepo {
       return (await getOrder(orderId))!;
     });
   }
+
+  Future<String> _snapshot(
+    Order order,
+    Totals totals,
+    List<OrderItem> live,
+    String invoiceNo,
+    DateTime billedAt,
+  ) async => jsonEncode(
+    _totalsJson(totals, live)
+      ..['invoiceNo'] = invoiceNo
+      ..['orderNo'] = order.orderNo
+      ..['table'] = await _tableName(order.tableId)
+      ..['billedAt'] = billedAt.toIso8601String(),
+  );
 
   /// Queues another print of the bill.
   Future<void> reprintBill(String orderId, {String? actor}) {
@@ -899,11 +934,13 @@ class OrderRepo {
     String orderId,
     List<PaymentInput> payments, {
     String? actor,
+    bool printBill = true,
   }) {
     return _db.transaction(() async {
       var order = await _requireNotFinal(orderId);
       if (order.status == OrderStatus.open.name) {
-        order = await bill(orderId, actor: actor);
+        // An already billed order is not printed again here.
+        order = await bill(orderId, actor: actor, print: printBill);
       }
       final totals = await this.totals(orderId);
       final paid = payments.fold(Money.zero, (s, p) => s + p.amount);

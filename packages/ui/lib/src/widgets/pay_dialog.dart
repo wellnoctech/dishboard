@@ -29,16 +29,27 @@ int parseRupees(String text) {
 
 /// Takes payment for a bill. Cash shows change; payments can be split across
 /// methods. Returns the payments to send, which add up to the bill exactly.
-Future<List<PaymentDto>?> showPayDialog(BuildContext context, int totalPaise) {
-  return showDialog<List<PaymentDto>>(
+///
+/// When the bill has not been printed yet ([askPrint]) the dialog offers to
+/// print it as part of paying, or to skip printing (the guest already has
+/// one).
+Future<({List<PaymentDto> payments, bool printBill})?> showPayDialog(
+  BuildContext context,
+  int totalPaise, {
+  bool askPrint = false,
+  bool printDefault = true,
+}) {
+  return showDialog<({List<PaymentDto> payments, bool printBill})>(
     context: context,
-    builder: (_) => _PayDialog(totalPaise),
+    builder: (_) => _PayDialog(totalPaise, askPrint, printDefault),
   );
 }
 
 class _PayDialog extends StatefulWidget {
-  const _PayDialog(this.total);
+  const _PayDialog(this.total, this.askPrint, this.printDefault);
   final int total;
+  final bool askPrint;
+  final bool printDefault;
   @override
   State<_PayDialog> createState() => _PayDialogState();
 }
@@ -46,6 +57,7 @@ class _PayDialog extends StatefulWidget {
 class _PayDialogState extends State<_PayDialog> {
   late final List<_Row> _rows = [_Row('cash', widget.total)];
   final _tendered = TextEditingController();
+  late bool _print = widget.printDefault;
 
   int get _paid => _rows.fold(0, (s, r) => s + r.paise);
   int get _remaining => widget.total - _paid;
@@ -219,6 +231,16 @@ class _PayDialogState extends State<_PayDialog> {
                     child: const Text('Split payment'),
                   ),
                 ),
+              if (widget.askPrint)
+                CheckboxListTile(
+                  key: const Key('print-bill'),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _print,
+                  onChanged: (v) => setState(() => _print = v ?? true),
+                  title: const Text('Print the bill'),
+                  subtitle: const Text('Untick if the guest already has one'),
+                ),
             ],
           ),
         ),
@@ -234,9 +256,12 @@ class _PayDialogState extends State<_PayDialog> {
                   (!(_single && _rows.first.method == 'cash') ||
                       _tendered.text.isEmpty ||
                       _tenderedPaise >= widget.total)
-              ? () => Navigator.pop(context, [
-                  for (final r in _rows) PaymentDto(r.method, r.paise),
-                ])
+              ? () => Navigator.pop(context, (
+                  payments: [
+                    for (final r in _rows) PaymentDto(r.method, r.paise),
+                  ],
+                  printBill: !widget.askPrint || _print,
+                ))
               : null,
           child: const Text('Confirm payment'),
         ),

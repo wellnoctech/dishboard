@@ -53,9 +53,17 @@ abstract interface class HubApi {
   Future<OrderDto> moveToTable(String orderId, String tableId);
   Future<OrderDto> merge(String sourceId, String targetId);
   Future<OrderDto> split(String orderId, Map<String, int> parts);
-  Future<OrderDto> bill(String orderId);
+
+  /// [print] false assigns the invoice number without printing the bill.
+  Future<OrderDto> bill(String orderId, {bool print = true});
   Future<OrderDto> reopen(String orderId);
-  Future<OrderDto> pay(String orderId, List<PaymentDto> payments);
+
+  /// [printBill] only matters when the order was not billed yet.
+  Future<OrderDto> pay(
+    String orderId,
+    List<PaymentDto> payments, {
+    bool printBill = true,
+  });
   Future<OrderDto> voidOrder(String orderId, String reason);
 
   /// Cancels the order if nothing was ever ordered on it (so the table goes

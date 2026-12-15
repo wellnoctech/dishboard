@@ -332,10 +332,10 @@ class LocalHubApi implements HubApi {
   // ---- billing -------------------------------------------------------
 
   @override
-  Future<OrderDto> bill(String orderId) {
+  Future<OrderDto> bill(String orderId, {bool print = true}) {
     _need(Permission.settleBill);
     return _run(() async {
-      await _hub.orders.bill(orderId, actor: _staff.id);
+      await _hub.orders.bill(orderId, actor: _staff.id, print: print);
       return _dto(orderId);
     }, orderId: orderId);
   }
@@ -350,17 +350,26 @@ class LocalHubApi implements HubApi {
   }
 
   @override
-  Future<OrderDto> pay(String orderId, List<PaymentDto> payments) {
+  Future<OrderDto> pay(
+    String orderId,
+    List<PaymentDto> payments, {
+    bool printBill = true,
+  }) {
     _need(Permission.settleBill);
     return _run(() async {
-      await _hub.orders.pay(orderId, [
-        for (final p in payments)
-          PaymentInput(
-            PaymentMethod.values.byName(p.method),
-            Money(p.amountPaise),
-            reference: p.reference,
-          ),
-      ], actor: _staff.id);
+      await _hub.orders.pay(
+        orderId,
+        [
+          for (final p in payments)
+            PaymentInput(
+              PaymentMethod.values.byName(p.method),
+              Money(p.amountPaise),
+              reference: p.reference,
+            ),
+        ],
+        actor: _staff.id,
+        printBill: printBill,
+      );
       return _dto(orderId);
     }, orderId: orderId);
   }

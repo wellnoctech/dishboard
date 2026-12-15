@@ -167,6 +167,40 @@ void main() {
     await h.dispose(tester);
   });
 
+  testWidgets('discount button lowers the total; pay can skip the print', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester);
+    await h.pump(tester, const TablesScreen());
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    await tester.tap(menuItem('Biryani'));
+    await h.settle(tester);
+    await tester.tap(find.byKey(const Key('send-kot')));
+    await h.settle(tester);
+
+    final before = tester.widget<Text>(find.byKey(const Key('grand-total')));
+    await tester.tap(find.byKey(const Key('discount')));
+    await h.settle(tester);
+    await tester.enterText(find.byKey(const Key('discount-value')), '10');
+    await tester.tap(find.text('Apply'));
+    await h.settle(tester);
+    final after = tester.widget<Text>(find.byKey(const Key('grand-total')));
+    expect(after.data, isNot(before.data));
+    expect(find.text('Change discount'), findsOneWidget);
+
+    // Open order: the pay dialog offers to print; untick it and pay.
+    await tester.tap(find.byKey(const Key('pay')));
+    await h.settle(tester);
+    expect(find.byKey(const Key('print-bill')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('print-bill')));
+    await tester.pump();
+    await tester.tap(find.text('Confirm payment'));
+    await h.settle(tester);
+    expect(find.text('Tables'), findsOneWidget);
+    await h.dispose(tester);
+  });
+
   testWidgets('a waiter sees no billing buttons', (tester) async {
     final h = await Harness.create(tester, pin: '3333');
     await h.pump(tester, const TablesScreen());

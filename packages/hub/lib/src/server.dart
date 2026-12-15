@@ -243,7 +243,11 @@ class HubServer {
     );
     r.post(
       '/api/orders/<id>/bill',
-      _p1(auth: true, (c, p) async => (await c.a.bill(p[0])).toJson()),
+      _p1(
+        auth: true,
+        (c, p) async =>
+            (await c.a.bill(p[0], print: c.body['print'] != false)).toJson(),
+      ),
     );
     r.post(
       '/api/orders/<id>/reopen',
@@ -256,7 +260,11 @@ class HubServer {
           for (final e in (c.body['payments'] as List? ?? const []))
             PaymentDto.fromJson((e as Map).cast<String, Object?>()),
         ];
-        return (await c.a.pay(p[0], payments)).toJson();
+        return (await c.a.pay(
+          p[0],
+          payments,
+          printBill: c.body['printBill'] != false,
+        )).toJson();
       }),
     );
     r.post(

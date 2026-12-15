@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../format.dart';
+import '../prefs.dart';
 import '../providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -296,9 +297,19 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
 
   Future<void> _pay() async {
     final order = _order!;
-    final payments = await showPayDialog(context, order.totals.grandTotalPaise);
-    if (payments == null) return;
-    await _act(() => _api.pay(order.id, payments));
+    final result = await showPayDialog(
+      context,
+      order.totals.grandTotalPaise,
+      askPrint: order.isOpen, // a billed order was already printed
+      printDefault: ref.read(printBillOnPayProvider),
+    );
+    if (result == null) return;
+    if (order.isOpen) {
+      ref.read(printBillOnPayProvider.notifier).set(result.printBill);
+    }
+    await _act(
+      () => _api.pay(order.id, result.payments, printBill: result.printBill),
+    );
     if (mounted && _order?.status == 'paid') {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Paid. Table is free.')));
@@ -427,7 +438,7 @@ class _OrderMenu extends StatelessWidget {
       itemBuilder: (_) => [
         if (!closed) ...[
           const PopupMenuItem(value: 'customer', child: Text('Customer')),
-          if (can('applyDiscount') && order.isOpen)
+          if (can('applyDiscount') && (order.isOpen || order.isBilled))
             const PopupMenuItem(value: 'discount', child: Text('Discount')),
           if (order.tableId != null && order.isOpen) ...[
             const PopupMenuItem(
@@ -803,6 +814,22 @@ class _CartPane extends StatelessWidget {
               _sum(t, 'Subtotal', rupees(totals.subtotalPaise)),
               if (totals.discountPaise > 0)
                 _sum(t, 'Discount', '-${rupees(totals.discountPaise)}'),
+              if (can('applyDiscount') &&
+                  (order.isOpen || order.isBilled) &&
+                  order.liveItems.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const Key('discount'),
+                    onPressed: () => onMenuAction('discount'),
+                    icon: const Icon(Icons.percent, size: 18),
+                    label: Text(
+                      totals.discountPaise > 0
+                          ? 'Change discount'
+                          : 'Add discount',
+                    ),
+                  ),
+                ),
               for (final c in totals.charges)
                 _sum(t, c.name, rupees(c.amountPaise)),
               if (menu.taxMode == 'exclusive')

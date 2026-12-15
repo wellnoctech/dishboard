@@ -226,6 +226,63 @@ void main() {
       },
     );
 
+    test('paying an open order can skip printing the bill', () async {
+      final a = await sentOrder();
+      final paid = await orders.pay(a.id, [
+        PaymentInput(PaymentMethod.cash, Money(37500)),
+      ], printBill: false);
+      expect(paid.status, 'paid');
+      expect(paid.invoiceNo, isNotNull); // still gets its invoice number
+      expect(
+        (await db.select(db.printJobs).get()).where((j) => j.kind == 'bill'),
+        isEmpty,
+      );
+    });
+
+    test(
+      'paying a bill that was already printed does not print again',
+      () async {
+        final a = await sentOrder();
+        await orders.bill(a.id);
+        await orders.pay(a.id, [
+          PaymentInput(PaymentMethod.cash, Money(37500)),
+        ]);
+        expect(
+          (await db.select(db.printJobs).get()).where((j) => j.kind == 'bill'),
+          hasLength(1),
+        );
+      },
+    );
+
+    test(
+      'a discount on a billed order updates the bill and the amount due',
+      () async {
+        final a = await sentOrder();
+        final billed = await orders.bill(a.id);
+        await orders.setDiscount(a.id, percentBp: 1000); // 10%
+        final after = (await orders.getOrder(a.id))!;
+        expect(after.invoiceNo, billed.invoiceNo); // same invoice number
+        final snap = jsonDecode(after.billSnapshot!) as Map<String, Object?>;
+        expect(snap['grandTotal'], 33800); // rounded to the rupee
+        // Payment must now match the discounted amount.
+        expect(
+          () => orders.pay(a.id, [
+            PaymentInput(PaymentMethod.cash, Money(37500)),
+          ]),
+          throwsA(isA<RuleViolation>()),
+        );
+        final paid = await orders.pay(a.id, [
+          PaymentInput(PaymentMethod.cash, Money(33800)),
+        ]);
+        expect(paid.status, 'paid');
+        // A paid order can no longer be discounted.
+        expect(
+          () => orders.setDiscount(a.id, percentBp: 500),
+          throwsA(isA<RuleViolation>()),
+        );
+      },
+    );
+
     test('billing twice does not use another number', () async {
       final a = await sentOrder();
       final first = await orders.bill(a.id);
