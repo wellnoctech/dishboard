@@ -44,10 +44,21 @@ Domain + static host (Cloudflare Pages or similar): landing page, download butto
 
 `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_B64`, `MATCH_PASSWORD`, `WINDOWS_SIGNING_*`. The repository is public, so none of these may ever be committed.
 
+## How to cut a release
+
+1. Bump `version:` in `apps/counter/pubspec.yaml` and `apps/waiter/pubspec.yaml` to the same `X.Y.Z`.
+2. Commit, then `git tag -a vX.Y.Z -m "What changed, in plain words"` and `git push origin vX.Y.Z`. The tag message becomes the "what's new" text owners see.
+3. The `Release` workflow checks the versions match the tag, runs every test, builds the Windows installer and the signed Android APK/AAB, and publishes a GitHub Release with `latest.json`. A tag with a dash (`v0.2.0-rc1`) is a pre-release that counters do not pick up.
+4. Counters find it on their next check (Back Office > App updates > Check for updates).
+
+One-time setup: create the Android upload keystore (`keytool -genkey -v -keystore upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`), back it up somewhere safe outside the repo, and add `ANDROID_KEYSTORE_B64` (`base64 -i upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` under Settings > Secrets and variables > Actions. The workflow refuses to publish without them, so a debug-signed app can never ship.
+
+Windows notes: the installer is per-user (no administrator prompt, so silent updates work) and the first run may show a Windows Firewall prompt for the phone connection; allow it on private networks.
+
 ## Build order
 
-1. Protocol version window (done) and version shown in the apps.
-2. `latest.json` format, update checker and the install flow, tested against a mock server.
-3. Inno Setup script and the tag-triggered Actions workflow (Windows installer + signed APK/AAB + manifest).
+1. Protocol version window and version shown in the app. **Done.**
+2. `latest.json` format, update checker, verified download and install flow (`packages/updater`, Back Office > App updates). **Done.**
+3. Inno Setup script and the tag-triggered workflow (`apps/counter/installer`, `.github/workflows/release.yml`). **Written, not yet run on GitHub.**
 4. Android signing and Play internal testing; then iOS TestFlight.
 5. Website and domain.

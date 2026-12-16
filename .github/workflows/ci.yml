@@ -22,7 +22,7 @@ jobs:
         run: flutter analyze
       - name: Test Dart packages
         run: |
-          for pkg in domain data printing sync hub_protocol hub hub_client; do
+          for pkg in domain data printing sync hub_protocol hub hub_client updater; do
             echo "== $pkg"
             (cd packages/$pkg && dart test) || exit 1
           done

@@ -28,3 +28,6 @@ supabase/.branches/
 *.sqlite-wal
 *.sqlite-shm
 *.db
+**/*.jks
+*.p12
+*.pfx

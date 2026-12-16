@@ -15,4 +15,5 @@ workspace:
   - packages/hub_protocol
   - packages/printing
   - packages/sync
+  - packages/updater
   - packages/ui

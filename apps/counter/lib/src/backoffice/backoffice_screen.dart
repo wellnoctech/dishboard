@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../runtime.dart';
 import 'cloud_screen.dart';
+import 'updates_screen.dart';
 import 'devices_screen.dart';
 import 'menu_screen.dart';
 import 'printers_screen.dart';
@@ -67,6 +68,13 @@ class BackOfficeScreen extends ConsumerWidget {
           'Cloud copy and daily backups',
           Icons.cloud_outlined,
           () => const CloudScreen(),
+        ),
+      if (staff.can('manageSettings'))
+        _Tile(
+          'App updates',
+          'Version and new releases',
+          Icons.system_update_alt,
+          () => const UpdatesScreen(),
         ),
     ];
     return Scaffold(
