@@ -127,8 +127,8 @@ class _PairScreenState extends ConsumerState<PairScreen> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'On the counter computer open Back Office > Waiter phones '
-                  'and show the pairing code.',
+                  'On the counter computer open Back Office > Staff, pick your '
+                  'name and tap Connect phone. Then scan the code shown.',
                 ),
                 if (widget.notice != null)
                   Padding(
