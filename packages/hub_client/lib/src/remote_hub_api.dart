@@ -43,7 +43,9 @@ class HubConnection {
     final p = PingResponse.fromJson(r);
     if (!p.isCompatible) {
       throw HubException(
-        'The counter app is a different version. Update this app.',
+        p.counterNeedsUpdate
+            ? 'The counter app is too old for this phone. Update DishBoard on the counter computer.'
+            : 'This phone app is too old for the counter. Update DishBoard from the app store.',
         code: 'version',
       );
     }

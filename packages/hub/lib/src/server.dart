@@ -71,6 +71,7 @@ class HubServer {
           commandId: 'ping',
           hubName: hub.hubName,
           protocolVersion: hubProtocolVersion,
+          minPhoneProtocol: minPhoneProtocolVersion,
           serverTimeUtc: hub.now.toUtc(),
         ).toJson(),
       ),

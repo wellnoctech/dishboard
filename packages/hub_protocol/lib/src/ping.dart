@@ -2,6 +2,14 @@
 /// way an older app cannot read.
 const int hubProtocolVersion = 1;
 
+/// The oldest phone protocol this hub still serves. Raise it only when an
+/// old phone app can no longer work; phones from the app stores update days
+/// after the counter, so keep it as low as is safe.
+const int minPhoneProtocolVersion = 1;
+
+/// The oldest hub protocol this phone app can talk to.
+const int minHubProtocolVersion = 1;
+
 /// The mDNS service type the hub announces so phones can find it on the WiFi.
 const String hubServiceType = '_dishboard-hub._tcp';
 
@@ -38,6 +46,7 @@ final class PingResponse {
     required this.hubName,
     required this.protocolVersion,
     required this.serverTimeUtc,
+    this.minPhoneProtocol,
   });
 
   factory PingResponse.fromJson(Map<String, Object?> json) {
@@ -54,6 +63,7 @@ final class PingResponse {
       hubName: _string(json, 'hubName'),
       protocolVersion: version,
       serverTimeUtc: time,
+      minPhoneProtocol: json['minPhoneProtocol'] as int?,
     );
   }
 
@@ -62,14 +72,30 @@ final class PingResponse {
   final int protocolVersion;
   final DateTime serverTimeUtc;
 
-  /// Whether this phone can talk to the hub that sent the response.
-  bool get isCompatible => protocolVersion == hubProtocolVersion;
+  /// The oldest phone protocol the hub accepts. Older hubs do not say, and
+  /// then only their own version works.
+  final int? minPhoneProtocol;
+
+  /// Whether this phone can talk to the hub that sent the response. A newer
+  /// counter keeps serving older phones within its window, so a store review
+  /// delay never stops a restaurant from taking orders.
+  bool get isCompatible =>
+      hubProtocolVersion >= (minPhoneProtocol ?? protocolVersion) &&
+      protocolVersion >= minHubProtocolVersion;
+
+  /// True when the phone is too old and its app must be updated.
+  bool get phoneNeedsUpdate =>
+      hubProtocolVersion < (minPhoneProtocol ?? protocolVersion);
+
+  /// True when the counter is too old for this phone app.
+  bool get counterNeedsUpdate => protocolVersion < minHubProtocolVersion;
 
   Map<String, Object?> toJson() => {
     'commandId': commandId,
     'hubName': hubName,
     'protocolVersion': protocolVersion,
     'serverTimeUtc': serverTimeUtc.toIso8601String(),
+    if (minPhoneProtocol != null) 'minPhoneProtocol': minPhoneProtocol,
   };
 }
 

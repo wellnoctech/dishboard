@@ -55,6 +55,30 @@ void main() {
       expect(older.isCompatible, isFalse);
     });
 
+    test('a newer counter still serves phones inside its window', () {
+      final newer = PingResponse(
+        commandId: 'c-1',
+        hubName: 'New hub',
+        protocolVersion: hubProtocolVersion + 1,
+        minPhoneProtocol: hubProtocolVersion,
+        serverTimeUtc: DateTime.utc(2027, 1, 4),
+      );
+      expect(newer.isCompatible, isTrue);
+      expect(newer.phoneNeedsUpdate, isFalse);
+    });
+
+    test('says when the phone app is too old', () {
+      final strict = PingResponse(
+        commandId: 'c-1',
+        hubName: 'New hub',
+        protocolVersion: hubProtocolVersion + 2,
+        minPhoneProtocol: hubProtocolVersion + 1,
+        serverTimeUtc: DateTime.utc(2027, 1, 4),
+      );
+      expect(strict.isCompatible, isFalse);
+      expect(strict.phoneNeedsUpdate, isTrue);
+    });
+
     test('rejects a time that is not UTC', () {
       final json = response.toJson()..['serverTimeUtc'] = '2027-01-04T09:30:00';
       expect(() => PingResponse.fromJson(json), throwsFormatException);
