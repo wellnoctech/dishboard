@@ -80,11 +80,13 @@ jobs:
             "apps/counter/installer/Output/DishBoard-Setup-$v.exe" \
             "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME/DishBoard-Setup-$v.exe" \
             latest.json notes.txt
+          # Keep the files at the top level so the publish step finds them.
+          cp "apps/counter/installer/Output/DishBoard-Setup-$v.exe" .
       - uses: actions/upload-artifact@v4
         with:
           name: counter
           path: |
-            apps/counter/installer/Output/DishBoard-Setup-*.exe
+            DishBoard-Setup-*.exe
             latest.json
 
   android:
