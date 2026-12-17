@@ -72,7 +72,11 @@ class Hub {
   /// Signs a staff member in by PIN. Five wrong PINs in a minute lock
   /// logins for a minute, so a PIN cannot be guessed at the counter or from
   /// a phone.
-  Future<LocalHubApi> loginWithPin(String pin, {String? deviceId}) async {
+  Future<LocalHubApi> loginWithPin(
+    String pin, {
+    String? deviceId,
+    String? staffId,
+  }) async {
     _failures.removeWhere((t) => now.difference(t) > lockout);
     if (_failures.length >= maxPinFailures) {
       throw HubException(
@@ -89,7 +93,17 @@ class Hub {
         staff = owner;
       }
     } else {
-      staff = await access.findByPin(pin);
+      var matches = await access.findAllByPin(pin);
+      if (staffId != null) {
+        matches = matches.where((s) => s.id == staffId).toList();
+      }
+      if (matches.length > 1) {
+        // Right PIN, shared by several people: ask who they are.
+        throw HubChoiceException([
+          for (final m in matches) (id: m.id, name: m.name, role: m.role),
+        ]);
+      }
+      staff = matches.isEmpty ? null : matches.first;
     }
     if (staff == null) {
       _failures.add(now);

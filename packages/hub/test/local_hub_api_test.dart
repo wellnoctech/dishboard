@@ -1,3 +1,5 @@
+import 'package:dishboard_domain/dishboard_domain.dart';
+
 import 'dart:async';
 
 import 'package:dishboard_hub_protocol/dishboard_hub_protocol.dart';
@@ -38,6 +40,39 @@ void main() {
       );
       f.now = f.now.add(const Duration(minutes: 2));
       expect((await f.hub.loginWithPin('1111')).session.staff.name, 'Owner');
+    });
+
+    test('a shared PIN asks who you are, then signs that person in', () async {
+      final a = await f.hub.access.addStaff(
+        name: 'Anu',
+        role: Role.waiter,
+        pin: '5555',
+      );
+      final b = await f.hub.access.addStaff(
+        name: 'Binu',
+        role: Role.waiter,
+        pin: '5555',
+      );
+      await expectLater(
+        f.hub.loginWithPin('5555'),
+        throwsA(
+          isA<HubChoiceException>().having(
+            (e) => e.choices.map((c) => c.name).toSet(),
+            'names',
+            {'Anu', 'Binu'},
+          ),
+        ),
+      );
+      expect(
+        (await f.hub.loginWithPin('5555', staffId: b.id)).session.staff.name,
+        'Binu',
+      );
+      // a wrong person-id with the right PIN does not get in
+      await expectLater(
+        f.hub.loginWithPin('5555', staffId: 'nobody'),
+        throwsA(isA<HubException>()),
+      );
+      expect(a.id, isNot(b.id));
     });
 
     test('sessions expire', () async {

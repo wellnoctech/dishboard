@@ -12,6 +12,14 @@ class HubException implements Exception {
   String toString() => message;
 }
 
+/// The PIN is right but shared by several people: the person has to say who
+/// they are. [choices] are the people who use that PIN.
+class HubChoiceException extends HubException {
+  HubChoiceException(this.choices)
+    : super('Several people use this PIN. Choose your name.', code: 'choose');
+  final List<({String id, String name, String role})> choices;
+}
+
 /// Everything a signed-in staff member can do with orders. The counter app
 /// uses an in-process implementation and waiter phones use one that talks to
 /// the hub over WiFi, so both share the same screens and tests.

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
+import 'login_choice.dart';
 import 'runtime.dart';
 import 'setup_screen.dart';
 import 'shell.dart';
@@ -112,7 +113,8 @@ class _SignedInState extends ConsumerState<_SignedIn> {
         ),
         onSubmit: (pin) async {
           try {
-            final api = await widget.rt.hub.loginWithPin(pin);
+            final api = await loginWithPinChoosing(context, widget.rt.hub, pin);
+            if (api == null) return 'Choose your name to sign in';
             ref.read(sessionProvider.notifier).signIn(api);
             return null;
           } on HubException catch (e) {

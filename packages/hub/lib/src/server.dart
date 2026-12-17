@@ -97,6 +97,7 @@ class HubServer {
       final api = await hub.loginWithPin(
         body['pin'] as String? ?? '',
         deviceId: device,
+        staffId: body['staffId'] as String?,
       );
       return _json(api.session.toJson());
     });

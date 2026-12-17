@@ -39,9 +39,6 @@ class AccessRepo {
   }) {
     _checkPin(pin);
     return _db.transaction(() async {
-      if (await findByPin(pin) != null) {
-        throw StateError('That PIN is already used by someone else');
-      }
       final id = newId();
       final salt = _randomHex(8);
       await _db
@@ -67,10 +64,6 @@ class AccessRepo {
   Future<void> changePin(String id, String pin, {String? actor}) {
     _checkPin(pin);
     return _db.transaction(() async {
-      final clash = await findByPin(pin);
-      if (clash != null && clash.id != id) {
-        throw StateError('That PIN is already used by someone else');
-      }
       final salt = _randomHex(8);
       await (_db.update(_db.staff)..where((t) => t.id.equals(id))).write(
         StaffCompanion(
@@ -169,13 +162,18 @@ class AccessRepo {
   bool pinMatches(StaffData s, String pin) =>
       _hashPin(pin, s.pinSalt) == s.pinHash;
 
-  /// Finds the active staff member whose PIN this is, or null.
+  /// Every active staff member whose PIN this is. Several people may share a
+  /// PIN, so a PIN alone can match more than one person.
+  Future<List<StaffData>> findAllByPin(String pin) async => [
+    for (final s in await listStaff())
+      if (_hashPin(pin, s.pinSalt) == s.pinHash) s,
+  ];
+
+  /// The first active staff member whose PIN this is, or null. With shared
+  /// PINs prefer [findAllByPin].
   Future<StaffData?> findByPin(String pin) async {
-    final all = await listStaff();
-    for (final s in all) {
-      if (_hashPin(pin, s.pinSalt) == s.pinHash) return s;
-    }
-    return null;
+    final all = await findAllByPin(pin);
+    return all.isEmpty ? null : all.first;
   }
 
   /// Staff as uploaded to the owner's cloud copy. The salted PIN hash goes

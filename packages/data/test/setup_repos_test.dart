@@ -152,7 +152,7 @@ void main() {
       expect(out.single.payload.contains('1234'), isFalse);
     });
 
-    test('rejects weak or duplicate PINs', () async {
+    test('rejects weak PINs but lets people share a PIN', () async {
       expect(
         () => access.addStaff(name: 'a', role: Role.waiter, pin: '12'),
         throwsArgumentError,
@@ -161,11 +161,28 @@ void main() {
         () => access.addStaff(name: 'a', role: Role.waiter, pin: 'abcd'),
         throwsArgumentError,
       );
-      await access.addStaff(name: 'a', role: Role.waiter, pin: '1111');
-      expect(
-        () => access.addStaff(name: 'b', role: Role.waiter, pin: '1111'),
-        throwsStateError,
+      final a = await access.addStaff(
+        name: 'a',
+        role: Role.waiter,
+        pin: '1111',
       );
+      final b = await access.addStaff(
+        name: 'b',
+        role: Role.waiter,
+        pin: '1111',
+      );
+      expect((await access.findAllByPin('1111')).map((s) => s.id).toSet(), {
+        a.id,
+        b.id,
+      });
+      // changing to a PIN someone else has is fine too
+      final c = await access.addStaff(
+        name: 'c',
+        role: Role.waiter,
+        pin: '2222',
+      );
+      await access.changePin(c.id, '1111');
+      expect(await access.findAllByPin('1111'), hasLength(3));
     });
 
     test('inactive staff cannot log in', () async {

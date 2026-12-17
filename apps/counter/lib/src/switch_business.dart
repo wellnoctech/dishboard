@@ -1,4 +1,5 @@
 import 'package:dishboard_domain/dishboard_domain.dart';
+import 'package:dishboard_hub_protocol/dishboard_hub_protocol.dart';
 import 'package:dishboard_ui/dishboard_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,9 +42,15 @@ Future<void> switchBusinessWithOwnerPin(
   );
   if (pin == null || !context.mounted) return;
   try {
-    final api = await rt.hub.loginWithPin(pin);
-    final isOwner = api.session.staff.role == Role.owner.name;
-    rt.hub.logout(api.session.token);
+    // A PIN may be shared; it is enough that one person with it is an owner.
+    bool isOwner;
+    try {
+      final api = await rt.hub.loginWithPin(pin);
+      isOwner = api.session.staff.role == Role.owner.name;
+      rt.hub.logout(api.session.token);
+    } on HubChoiceException catch (e) {
+      isOwner = e.choices.any((c) => c.role == Role.owner.name);
+    }
     if (!isOwner) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
