@@ -1,5 +1,4 @@
 import 'package:dishboard_hub_client/dishboard_hub_client.dart';
-import 'package:dishboard_hub_protocol/dishboard_hub_protocol.dart';
 import 'package:dishboard_waiter/src/demo.dart';
 import 'package:flutter_test/flutter_test.dart';
 
