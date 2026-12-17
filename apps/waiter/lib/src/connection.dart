@@ -3,6 +3,8 @@ import 'package:dishboard_hub_protocol/dishboard_hub_protocol.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'demo.dart';
+
 /// What the phone remembers about its counter.
 class SavedHub {
   const SavedHub(this.host, this.port, this.token, [this.staffName]);
@@ -115,6 +117,32 @@ class WaiterController extends Notifier<WaiterState> {
     }
   }
 
+  DemoHub? _demo;
+
+  /// Starts the built-in sample restaurant and signs in to it. Nothing is
+  /// saved, so closing the app returns to the pairing screen.
+  Future<String?> startDemo() async {
+    try {
+      final demo = await DemoHub.start();
+      _demo = demo;
+      final conn = HubConnection(HubAddress('127.0.0.1', demo.server.port));
+      await conn.ping();
+      await conn.pair(demo.code, 'Demo phone');
+      final api = await conn.login(DemoHub.pin);
+      state = WaiterState(
+        Stage.signedIn,
+        conn: conn,
+        api: api,
+        staffName: 'Demo waiter',
+      );
+      return null;
+    } on Object catch (e) {
+      await _demo?.stop();
+      _demo = null;
+      return e is HubException ? e.message : 'Could not start the demo';
+    }
+  }
+
   Future<String?> login(String pin) async {
     final conn = state.conn;
     if (conn == null) return 'Not paired';
@@ -142,6 +170,12 @@ class WaiterController extends Notifier<WaiterState> {
   }
 
   void signOut() {
+    if (_demo != null) {
+      _demo!.stop();
+      _demo = null;
+      state = const WaiterState(Stage.unpaired);
+      return;
+    }
     state = WaiterState(
       Stage.signedOut,
       conn: state.conn,

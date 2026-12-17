@@ -79,6 +79,20 @@ class _PairScreenState extends ConsumerState<PairScreen> {
     }
   }
 
+  Future<void> _demo() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final err = await ref.read(waiterProvider.notifier).startDemo();
+    if (mounted && err != null) {
+      setState(() {
+        _busy = false;
+        _error = err;
+      });
+    }
+  }
+
   void _manual() {
     final host = _host.text.trim();
     final port = int.tryParse(_port.text.trim());
@@ -217,6 +231,13 @@ class _PairScreenState extends ConsumerState<PairScreen> {
                           : const Text('Connect'),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  key: const Key('try-demo'),
+                  onPressed: _busy ? null : _demo,
+                  icon: const Icon(Icons.play_circle_outline),
+                  label: const Text('Try the demo (no counter needed)'),
                 ),
                 if (_error != null)
                   Padding(

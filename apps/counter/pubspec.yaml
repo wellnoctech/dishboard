@@ -1,7 +1,7 @@
 name: dishboard_counter
 description: "DishBoard counter: POS, Back Office and the hub server."
 publish_to: none
-version: 0.1.1+1
+version: 0.1.2+1
 resolution: workspace
 
 environment:
