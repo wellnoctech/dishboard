@@ -99,6 +99,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(hubEventsProvider, (_, e) {
+      if (e.value?.type == 'menu') ref.invalidate(menuProvider);
       ref.invalidate(tablesProvider);
       ref.invalidate(activeOrdersProvider);
     });

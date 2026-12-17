@@ -82,6 +82,23 @@ void main() {
     expect(find.text('Biryani'), findsWidgets);
     expect(find.text('Chicken Biryani'), findsOneWidget);
 
+    // Every item is listed at once, and the list can be narrowed down.
+    expect(find.text('Tea'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('diet-veg')));
+    await settle();
+    expect(find.text('Chicken Biryani'), findsNothing);
+    await tester.tap(find.byKey(const Key('diet-any')));
+    await settle();
+    await tester.tap(find.byKey(const Key('show-outOfStock')));
+    await settle();
+    expect(find.text('No items match these filters'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('show-all')));
+    await settle();
+    await tester.enterText(find.byKey(const Key('menu-search')), 'tea');
+    await settle();
+    expect(find.text('Tea'), findsOneWidget);
+    expect(find.text('Chicken Biryani'), findsNothing);
+
     // A USB / installed printer can be added next to the LAN ones.
     await tester.pageBack(); // leave the menu screen
     await settle();

@@ -1,4 +1,5 @@
 import 'package:dishboard_data/dishboard_data.dart';
+import 'package:dishboard_hub_protocol/dishboard_hub_protocol.dart';
 import 'package:dishboard_ui/dishboard_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,9 +15,14 @@ class MenuScreen extends ConsumerStatefulWidget {
 
 class _MenuScreenState extends ConsumerState<MenuScreen> {
   List<Category> _cats = [];
-  List<MenuItem> _items = [];
-  String? _catId;
+  List<MenuItem> _all = [];
+  String? _catId; // null = every category
   bool _loading = true;
+  String _search = '';
+  _Show _show = _Show.all;
+  _Diet _diet = _Diet.any;
+
+  void _update(VoidCallback f) => setState(f);
 
   CatalogRepo get _repo => ref.read(hubProvider).catalog;
 
@@ -26,22 +32,45 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool changed = true}) async {
     final cats = await _repo.categories(includeInactive: true);
-    final id = _catId != null && cats.any((c) => c.id == _catId)
-        ? _catId
-        : cats.firstOrNull?.id;
-    final items = id == null
-        ? <MenuItem>[]
-        : await _repo.items(categoryId: id, includeInactive: true);
+    final id = cats.any((c) => c.id == _catId) ? _catId : null;
+    final items = await _repo.items(includeInactive: true);
     if (mounted) {
       setState(() {
         _cats = cats;
         _catId = id;
-        _items = items;
+        _all = items;
         _loading = false;
       });
+      // Phones showing the menu pick up the change straight away.
+      if (changed) ref.read(hubProvider).emit(const HubEvent('menu'));
     }
+  }
+
+  /// The items on show: category, stock/hidden state, veg/non-veg and search.
+  List<MenuItem> get _items {
+    final s = _search.trim().toLowerCase();
+    return [
+      for (final i in _all)
+        if ((_catId == null || i.categoryId == _catId) &&
+            switch (_show) {
+              _Show.all => true,
+              _Show.available => i.active && i.available,
+              _Show.outOfStock => i.active && !i.available,
+              _Show.hidden => !i.active,
+            } &&
+            switch (_diet) {
+              _Diet.any => true,
+              _Diet.veg => i.isVeg,
+              _Diet.nonVeg => !i.isVeg,
+            } &&
+            (s.isEmpty ||
+                i.name.toLowerCase().contains(s) ||
+                (i.localName ?? '').toLowerCase().contains(s) ||
+                (i.code ?? '').toLowerCase().startsWith(s)))
+          i,
+    ];
   }
 
   Future<void> _addCategory() async {
@@ -70,10 +99,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   }
 
   Future<void> _deleteCategory(Category c) async {
-    final n = (await _repo.items(
-      categoryId: c.id,
-      includeInactive: true,
-    )).length;
+    final n = _all.where((i) => i.categoryId == c.id).length;
     if (!mounted) return;
     final ok = await confirm(
       context,
@@ -83,10 +109,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       danger: true,
     );
     if (!ok) return;
-    for (final i in await _repo.items(
-      categoryId: c.id,
-      includeInactive: true,
-    )) {
+    for (final i in _all.where((i) => i.categoryId == c.id)) {
       await _repo.deleteItem(i.id);
     }
     await _repo.deleteCategory(c.id);
@@ -110,7 +133,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       builder: (_) => _ItemDialog(
         repo: _repo,
         categories: _cats,
-        categoryId: item?.categoryId ?? _catId!,
+        categoryId: item?.categoryId ?? _catId ?? _cats.first.id,
         item: item,
         printers: printers,
         priceCategories: priceCats,
@@ -126,6 +149,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final selected = _cats.where((c) => c.id == _catId).firstOrNull;
+    final items = _items;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Menu'),
@@ -151,14 +175,19 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                 Expanded(
                   child: ListView(
                     children: [
+                      ListTile(
+                        key: const Key('cat-all'),
+                        selected: _catId == null,
+                        leading: const Icon(Icons.apps),
+                        title: const Text('All items'),
+                        trailing: Text('${_all.length}'),
+                        onTap: () => setState(() => _catId = null),
+                      ),
                       for (final c in _cats)
                         ListTile(
                           selected: c.id == _catId,
                           title: Text(c.name),
-                          onTap: () {
-                            _catId = c.id;
-                            _load();
-                          },
+                          onTap: () => setState(() => _catId = c.id),
                           trailing: PopupMenuButton<String>(
                             onSelected: (a) => a == 'rename'
                                 ? _renameCategory(c)
@@ -192,58 +221,35 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           ),
           const VerticalDivider(width: 1),
           Expanded(
-            child: selected == null
+            child: _cats.isEmpty
                 ? const Empty(
                     'Add a category to begin',
                     icon: Icons.restaurant_menu,
                   )
-                : _items.isEmpty
-                ? Empty('No items in ${selected.name} yet')
-                : ListView.separated(
-                    itemCount: _items.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final it = _items[i];
-                      return ListTile(
-                        leading: Icon(
-                          Icons.stop_circle_outlined,
-                          color: it.isVeg
-                              ? StatusColors.free
-                              : StatusColors.danger,
-                        ),
-                        title: Text(it.name),
-                        subtitle: Text(
-                          [
-                            if (it.localName != null) it.localName!,
-                            if (it.code != null) 'Code ${it.code}',
-                            if (!it.active) 'Hidden',
-                          ].join(' · '),
-                        ),
-                        onTap: () => _editItem(it),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              rupees(it.pricePaise),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(width: 16),
-                            Tooltip(
-                              message: it.available
-                                  ? 'Available'
-                                  : 'Out of stock',
-                              child: Switch(
-                                value: it.available,
-                                onChanged: (v) async {
-                                  await _repo.updateItem(it.id, available: v);
-                                  await _load();
-                                },
+                : Column(
+                    children: [
+                      _filters(),
+                      const Divider(height: 1),
+                      Expanded(
+                        child: items.isEmpty
+                            ? Empty(
+                                _all.isEmpty ||
+                                        (_catId != null &&
+                                            _search.isEmpty &&
+                                            _show == _Show.all &&
+                                            _diet == _Diet.any)
+                                    ? 'No items in ${selected?.name ?? 'the menu'} yet'
+                                    : 'No items match these filters',
+                                icon: Icons.search_off,
+                              )
+                            : ListView.separated(
+                                itemCount: items.length,
+                                separatorBuilder: (_, _) =>
+                                    const Divider(height: 1),
+                                itemBuilder: (_, i) => _row(items[i]),
                               ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -251,6 +257,103 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     );
   }
 }
+
+extension on _MenuScreenState {
+  Widget _filters() {
+    final outCount = _all.where((i) => i.active && !i.available).length;
+    final hiddenCount = _all.where((i) => !i.active).length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SizedBox(
+            width: 240,
+            child: TextField(
+              key: const Key('menu-search'),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search name or code',
+                isDense: true,
+              ),
+              onChanged: (v) => _update(() => _search = v),
+            ),
+          ),
+          for (final s in _Show.values)
+            ChoiceChip(
+              key: Key('show-${s.name}'),
+              label: Text(switch (s) {
+                _Show.all => 'All',
+                _Show.available => 'Available',
+                _Show.outOfStock => 'Out of stock ($outCount)',
+                _Show.hidden => 'Hidden ($hiddenCount)',
+              }),
+              selected: _show == s,
+              onSelected: (_) => _update(() => _show = s),
+            ),
+          const SizedBox(width: 8),
+          for (final d in _Diet.values)
+            ChoiceChip(
+              key: Key('diet-${d.name}'),
+              label: Text(switch (d) {
+                _Diet.any => 'Veg & non-veg',
+                _Diet.veg => 'Veg',
+                _Diet.nonVeg => 'Non-veg',
+              }),
+              selected: _diet == d,
+              onSelected: (_) => _update(() => _diet = d),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(MenuItem it) {
+    final cat = _cats.where((c) => c.id == it.categoryId).firstOrNull;
+    return ListTile(
+      leading: Icon(
+        Icons.stop_circle_outlined,
+        color: it.isVeg ? StatusColors.free : StatusColors.danger,
+      ),
+      title: Text(it.name),
+      subtitle: Text(
+        [
+          if (_catId == null && cat != null) cat.name,
+          if (it.localName != null) it.localName!,
+          if (it.code != null) 'Code ${it.code}',
+          if (!it.active) 'Hidden',
+        ].join(' · '),
+      ),
+      onTap: () => _editItem(it),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            rupees(it.pricePaise),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(width: 16),
+          Tooltip(
+            message: it.available ? 'Available' : 'Out of stock',
+            child: Switch(
+              value: it.available,
+              onChanged: (v) async {
+                await _repo.updateItem(it.id, available: v);
+                await _load();
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _Show { all, available, outOfStock, hidden }
+
+enum _Diet { any, veg, nonVeg }
 
 class _ItemDialog extends StatefulWidget {
   const _ItemDialog({

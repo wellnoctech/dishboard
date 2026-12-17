@@ -72,6 +72,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       _reload();
     }
     _sub = _api.events().listen((e) {
+      // The menu changed (an item went out of stock, a price moved...).
+      if (e.type == 'menu') ref.invalidate(menuProvider);
       if (e.type == 'order' && _id != null && e.orderId == _id) _reload();
     });
   }

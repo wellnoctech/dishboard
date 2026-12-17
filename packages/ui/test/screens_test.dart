@@ -1,3 +1,4 @@
+import 'package:dishboard_hub_protocol/dishboard_hub_protocol.dart';
 import 'package:dishboard_ui/dishboard_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,6 +133,24 @@ void main() {
       await h.dispose(tester);
     },
   );
+
+  testWidgets('an item switched off meanwhile greys out without reopening', (
+    tester,
+  ) async {
+    final h = await Harness.create(tester, pin: '3333');
+    await h.pump(tester, const TablesScreen());
+    await tester.tap(find.text('T1'));
+    await h.settle(tester);
+    expect(find.text('Unavailable'), findsNothing);
+
+    await tester.runAsync(() async {
+      await h.fixture.hub.catalog.updateItem(h.fixture.teaId, available: false);
+      h.fixture.hub.emit(const HubEvent('menu'));
+    });
+    await h.settle(tester);
+    expect(find.text('Unavailable'), findsOneWidget);
+    await h.dispose(tester);
+  });
 
   testWidgets('quick customer: name, phone and place from the order', (
     tester,
