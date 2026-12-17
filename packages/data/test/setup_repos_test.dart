@@ -178,6 +178,58 @@ void main() {
       expect(await access.findByPin('1234'), isNull);
     });
 
+    test(
+      'deleting staff removes them, frees the PIN, drops their phone',
+      () async {
+        final boss = await access.addStaff(
+          name: 'Boss',
+          role: Role.owner,
+          pin: '1000',
+        );
+        final a = await access.addStaff(
+          name: 'Anas',
+          role: Role.waiter,
+          pin: '1234',
+        );
+        final phone = await access.pairDevice('Phone', staffId: a.id);
+        await access.deleteStaff(a.id, actor: boss.id);
+
+        expect(await access.getStaff(a.id), isNull);
+        expect(await access.findByPin('1234'), isNull);
+        expect(await access.authenticateDevice(phone.token), isNull);
+        expect(
+          (await access.listStaff(includeInactive: true)).map((s) => s.id),
+          [boss.id],
+        );
+        // the PIN can be given to someone new
+        await access.addStaff(name: 'Sana', role: Role.waiter, pin: '1234');
+        final out = await db.select(db.syncOutbox).get();
+        expect(out.any((o) => o.op == 'delete' && o.rowId == a.id), isTrue);
+      },
+    );
+
+    test('cannot delete yourself or the last owner', () async {
+      final boss = await access.addStaff(
+        name: 'Boss',
+        role: Role.owner,
+        pin: '1000',
+      );
+      final other = await access.addStaff(
+        name: 'Other',
+        role: Role.owner,
+        pin: '2000',
+      );
+      expect(
+        () => access.deleteStaff(boss.id, actor: boss.id),
+        throwsStateError,
+      );
+      await access.deleteStaff(other.id, actor: boss.id); // not the last owner
+      expect(
+        () => access.deleteStaff(boss.id, actor: 'someone-else'),
+        throwsStateError,
+      );
+    });
+
     test('changing a PIN replaces the old one', () async {
       final a = await access.addStaff(
         name: 'Anas',

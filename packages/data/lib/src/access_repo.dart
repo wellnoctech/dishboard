@@ -112,6 +112,47 @@ class AccessRepo {
     });
   }
 
+  /// Removes a staff member for good from the lists (their past orders and
+  /// the audit trail keep their id). Their phones are disconnected, they are
+  /// signed out at once, and their PIN can be used again. You cannot remove
+  /// yourself or the last owner.
+  Future<void> deleteStaff(String id, {String? actor}) {
+    return _db.transaction(() async {
+      final s = await getStaff(id);
+      if (s == null) return;
+      if (id == actor) {
+        throw StateError('You cannot delete your own account');
+      }
+      if (s.role == Role.owner.name) {
+        final owners = (await listStaff(includeInactive: true))
+            .where((o) => o.role == Role.owner.name && o.id != id);
+        if (owners.isEmpty) {
+          throw StateError('You cannot delete the last owner');
+        }
+      }
+      for (final d in await listDevices()) {
+        if (d.staffId == id && d.revokedAt == null) {
+          await revokeDevice(d.id, actor: actor);
+        }
+      }
+      final now = _now.toIso8601String();
+      await (_db.update(_db.staff)..where((t) => t.id.equals(id))).write(
+        StaffCompanion(
+          active: const Value(false),
+          deletedAt: Value(_now),
+          updatedAt: Value(_now),
+        ),
+      );
+      await _db.track('staff', id, 'delete', {'id': id, 'deletedAt': now});
+      await _db.audit(
+        'staff.delete',
+        actor: actor,
+        entity: 'staff',
+        entityId: id,
+      );
+    });
+  }
+
   Future<StaffData?> getStaff(String id) => (_db.select(
     _db.staff,
   )..where((t) => t.id.equals(id) & t.deletedAt.isNull())).getSingleOrNull();

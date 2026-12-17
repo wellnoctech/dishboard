@@ -143,6 +143,28 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
     if (ok == true) await _load();
   }
 
+  Future<void> _delete(StaffData s, String meId) async {
+    final ok = await confirm(
+      context,
+      'Delete ${s.name}?',
+      'They will be signed out and their phone disconnected. Their past '
+          'orders stay in your records. To keep them but stop them signing '
+          'in, switch them off instead.',
+      yes: 'Delete',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await ref.read(hubProvider).access.deleteStaff(s.id, actor: meId);
+    } on StateError catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    await _load();
+  }
+
   static String _roleLabel(Role r) => switch (r) {
     Role.owner => 'Owner',
     Role.manager => 'Manager',
@@ -217,6 +239,13 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
                           .revokeDevice(_phones[s.id]!.id, actor: meId);
                       await _load();
                     },
+                  ),
+                if (s.id != meId)
+                  IconButton(
+                    key: Key('delete-${s.name}'),
+                    tooltip: 'Delete ${s.name}',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _delete(s, meId),
                   ),
                 if (s.id != meId)
                   Switch(
