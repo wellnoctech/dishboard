@@ -79,4 +79,8 @@ small = app_icon(110).convert("RGBA")
 bg = Image.new("RGB", (110, 110), WHITE)
 bg.paste(small, (0, 0), small)
 bg.resize((55, 55), Image.LANCZOS).save(INSTALLER / "wizard-small.bmp")
+# --- in-app logo for the navigation rail ---------------------------------
+ASSETS = ROOT / "apps/counter/assets"
+ASSETS.mkdir(parents=True, exist_ok=True)
+app_icon(128).save(ASSETS / "logo.png")
 print("counter assets written")

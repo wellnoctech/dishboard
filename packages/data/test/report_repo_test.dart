@@ -53,6 +53,59 @@ void main() {
     await orders.pay(o.id, [PaymentInput(method, total)]);
   }
 
+  test('item report: portions, bills, revenue and cancellations', () async {
+    await sale(biryanis: 2, teas: 1);
+    await sale(biryanis: 1);
+    // a portion ordered and cancelled does not count as sold
+    final o = await orders.openOrder(tableId: table, waiterId: waiterId);
+    final it = await orders.addItem(o.id, biryani);
+    await orders.sendKot(o.id);
+    await orders.cancelItem(it.id, 'changed mind');
+
+    final rows = await reports.itemReport('2027-01-10', '2027-01-10');
+    final b = rows.firstWhere((r) => r.name == 'Biryani');
+    expect(b.quantity, 3);
+    expect(b.orders, 2);
+    expect(b.revenue, 54000);
+    expect(b.averagePrice, 18000);
+    expect(b.category, 'Mains');
+    expect(b.cancelled, 1);
+    final tea = rows.firstWhere((r) => r.name == 'Tea');
+    expect(tea.quantity, 1);
+    expect(tea.cancelled, 0);
+  });
+
+  test('filters narrow reports by order type and by waiter', () async {
+    await sale(biryanis: 1);
+    final take = await orders.openOrder(type: OrderType.takeaway);
+    await orders.addItem(take.id, tea);
+    await orders.sendKot(take.id);
+    final total = (await orders.totals(take.id)).grandTotal;
+    await orders.pay(take.id, [PaymentInput(PaymentMethod.cash, total)]);
+
+    const day = '2027-01-10';
+    expect((await reports.summary(day, day)).orders, 2);
+    final dine = await reports.summary(
+      day,
+      day,
+      f: const ReportFilter(orderType: 'dineIn'),
+    );
+    expect(dine.orders, 1);
+    expect(dine.sales, 18000);
+    final byWaiter = await reports.itemReport(
+      day,
+      day,
+      f: ReportFilter(waiterId: waiterId),
+    );
+    expect(byWaiter.map((r) => r.name), ['Biryani']);
+    final top = await reports.topItems(
+      day,
+      day,
+      f: const ReportFilter(orderType: 'takeaway'),
+    );
+    expect(top.single.name, 'Tea');
+  });
+
   test('empty range gives zeros', () async {
     final s = await reports.summary('2027-01-10', '2027-01-10');
     expect(s.orders, 0);

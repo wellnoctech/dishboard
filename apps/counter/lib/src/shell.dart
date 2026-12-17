@@ -90,9 +90,18 @@ class _CounterShellState extends ConsumerState<CounterShell> {
             labelType: NavigationRailLabelType.all,
             leading: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Icon(
-                Icons.restaurant,
-                color: Theme.of(context).colorScheme.primary,
+              child: Tooltip(
+                message: 'DishBoard',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    'assets/logo.png',
+                    width: 44,
+                    height: 44,
+                    filterQuality: FilterQuality.medium,
+                    semanticLabel: 'DishBoard',
+                  ),
+                ),
               ),
             ),
             trailing: Expanded(
