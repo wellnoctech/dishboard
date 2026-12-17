@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "app.dishboard" "\0"
-            VALUE "FileDescription", "dishboard_counter" "\0"
+            VALUE "CompanyName", "WellnocTech" "\0"
+            VALUE "FileDescription", "DishBoard Counter" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "dishboard_counter" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 app.dishboard. All rights reserved." "\0"
+            VALUE "InternalName", "DishBoard" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 WellnocTech. All rights reserved." "\0"
             VALUE "OriginalFilename", "dishboard_counter.exe" "\0"
-            VALUE "ProductName", "dishboard_counter" "\0"
+            VALUE "ProductName", "DishBoard" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

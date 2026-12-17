@@ -17,7 +17,12 @@
 AppId={{6F3B1D52-8C0E-4C1A-9D57-5B0E2D9A1F44}
 AppName=DishBoard
 AppVersion={#AppVersion}
-AppPublisher=DishBoard
+AppPublisher=WellnocTech
+AppPublisherURL=https://wellnoctech.github.io/dishboard/
+AppSupportURL=https://wellnoctech.github.io/dishboard/
+SetupIconFile=..\windows\runner\resources\app_icon.ico
+WizardImageFile=wizard-large.bmp
+WizardSmallImageFile=wizard-small.bmp
 DefaultDirName={localappdata}\Programs\DishBoard
 DefaultGroupName=DishBoard
 PrivilegesRequired=lowest
