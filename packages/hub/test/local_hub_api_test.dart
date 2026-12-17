@@ -273,6 +273,12 @@ void main() {
       expect(states.every((s) => s.status == 'free'), isTrue);
       final o = await w.openOrder(tableId: f.tableId);
       await w.addItem(o.id, f.teaId);
+      // still free until the kitchen is told
+      expect(
+        (await w.tables()).firstWhere((s) => s.tableId == f.tableId).status,
+        'free',
+      );
+      await w.sendKot(o.id);
       states = await w.tables();
       final t = states.firstWhere((s) => s.tableId == f.tableId);
       expect(t.status, 'occupied');

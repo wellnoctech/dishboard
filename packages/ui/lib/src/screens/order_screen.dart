@@ -234,8 +234,15 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     );
 
     return PopScope(
+      // Items not yet sent to the kitchen are only a draft: leaving asks
+      // whether to throw them away.
+      canPop: !_hasUnsentItems,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _discardIfEmpty();
+        if (didPop) {
+          _discardIfEmpty();
+        } else {
+          unawaited(_confirmDiscard());
+        }
       },
       child: Scaffold(
         appBar: AppBar(
@@ -304,6 +311,37 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               ),
       ),
     );
+  }
+
+  bool get _hasUnsentItems =>
+      _order?.items.any((i) => i.isDraft && !i.isCancelled) ?? false;
+
+  /// Asks before throwing away items that were never sent to the kitchen.
+  /// A brand new order that was never sent disappears without a trace.
+  Future<void> _confirmDiscard() async {
+    final order = _order;
+    if (order == null) return;
+    final ok = await confirm(
+      context,
+      'Discard changes?',
+      'The items that were not sent to the kitchen will be removed.',
+      yes: 'Discard',
+      no: 'Keep editing',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      if (order.id.isNotEmpty) {
+        for (final i in order.items.where((i) => i.isDraft && !i.isCancelled)) {
+          await _api.setQuantity(order.id, i.id, 0);
+        }
+        await _api.discardIfEmpty(order.id);
+      }
+    } on HubException catch (e) {
+      if (mounted) setState(() => _error = e);
+      return;
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   /// Leaving an order nobody ordered anything on frees its table again.

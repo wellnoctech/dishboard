@@ -110,7 +110,12 @@ class OrderRepo {
   /// Orders that are still being served or waiting for payment.
   Future<List<Order>> activeOrders({String? tableId}) {
     final q = _db.select(_db.orders)
-      ..where((t) => t.deletedAt.isNull() & t.status.isIn(['open', 'billed']))
+      ..where(
+        (t) =>
+            t.deletedAt.isNull() &
+            t.orderNo.isBiggerThanValue(0) & // 0 = still a draft, no KOT yet
+            t.status.isIn(['open', 'billed']),
+      )
       ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
     if (tableId != null) q.where((t) => t.tableId.equals(tableId));
     return q.get();
@@ -123,7 +128,7 @@ class OrderRepo {
     int limit = 200,
   }) {
     final q = _db.select(_db.orders)
-      ..where((t) => t.deletedAt.isNull())
+      ..where((t) => t.deletedAt.isNull() & t.orderNo.isBiggerThanValue(0))
       ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
       ..limit(limit);
     if (businessDate != null) {
@@ -167,9 +172,64 @@ class OrderRepo {
     var ids = await emptyOrderIds(tableId: tableId);
     if (orderId != null) ids = ids.intersection({orderId});
     for (final id in ids) {
-      await voidOrder(id, 'Empty order discarded', actor: actor);
+      final o = await getOrder(id);
+      if (o != null && o.orderNo == 0) {
+        await _deleteDraft(id, actor: actor);
+      } else {
+        await voidOrder(id, 'Empty order discarded', actor: actor);
+      }
     }
     return ids.length;
+  }
+
+  /// Removes an order that never reached the kitchen (no number, no KOT, no
+  /// payment) as if it had never been started: no number is used up and no
+  /// void is recorded.
+  Future<void> _deleteDraft(String id, {String? actor}) async {
+    for (final i in await itemsOf(id)) {
+      await _db.delete(_db.orderItems).delete(i);
+      await _db.track('order_items', i.id, 'delete', {'id': i.id});
+    }
+    final now = _now;
+    await (_db.update(_db.orders)..where((t) => t.id.equals(id))).write(
+      OrdersCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+    await _db.track('orders', id, 'delete', {
+      'id': id,
+      'deletedAt': now.toIso8601String(),
+    });
+  }
+
+  /// Drafts left behind by a crash or a phone that lost power. They are
+  /// invisible, so they are simply cleared out after a day.
+  Future<void> _purgeStaleDrafts() async {
+    final cutoff = _now.subtract(const Duration(days: 1));
+    final stale =
+        await (_db.select(_db.orders)..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  t.orderNo.equals(0) &
+                  t.status.equals('open') &
+                  t.updatedAt.isSmallerThanValue(cutoff),
+            ))
+            .get();
+    for (final o in stale) {
+      final hasKot = await (_db.select(
+        _db.kots,
+      )..where((k) => k.orderId.equals(o.id))).get();
+      if (hasKot.isEmpty) await _deleteDraft(o.id);
+    }
+  }
+
+  /// A new order only gets its number when it is first sent to the kitchen.
+  Future<Order> _ensureNumber(Order order) async {
+    if (order.orderNo != 0) return order;
+    final no = await _db.nextCounter('order:${order.businessDate}');
+    await (_db.update(_db.orders)..where((t) => t.id.equals(order.id))).write(
+      OrdersCompanion(orderNo: Value(no), updatedAt: Value(_now)),
+    );
+    await _syncOrder(order.id);
+    return (await getOrder(order.id))!;
   }
 
   Future<List<TableState>> tableStates() async {
@@ -221,7 +281,10 @@ class OrderRepo {
         utcOffsetMinutes: s.utcOffsetMinutes,
         cutoverHour: s.cutoverHour,
       );
-      final no = await _db.nextCounter('order:$date');
+      await _purgeStaleDrafts();
+      // The order number is given when the first KOT is sent, so an order
+      // that is started and abandoned uses up no number.
+      const no = 0;
       final id = newId();
       await _db
           .into(_db.orders)
@@ -502,11 +565,12 @@ class OrderRepo {
   /// printer, one KOT per printer, and a print job is queued for each.
   Future<List<Kot>> sendKot(String orderId, {String? actor}) {
     return _db.transaction(() async {
-      final order = await _requireEditable(orderId);
+      var order = await _requireEditable(orderId);
       final drafts = (await itemsOf(orderId))
           .where((i) => i.status == ItemStatus.draft.name)
           .toList();
       if (drafts.isEmpty) throw RuleViolation('Nothing new to send');
+      order = await _ensureNumber(order);
 
       final groups = <String?, List<OrderItem>>{};
       for (final i in drafts) {

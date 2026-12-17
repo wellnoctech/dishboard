@@ -84,9 +84,9 @@ void main() {
     final orders = OrderRepo(fresh, catalog, settings);
     final item = (await catalog.items()).first;
     final next = await orders.openOrder(tableId: tableId);
-    expect(next.orderNo, 2);
     await orders.addItem(next.id, item.id);
     await orders.sendKot(next.id);
+    expect((await orders.getOrder(next.id))!.orderNo, 2);
     final billed = await orders.bill(next.id);
     expect(billed.invoiceNo, 'MEE/26-27/000002');
   });

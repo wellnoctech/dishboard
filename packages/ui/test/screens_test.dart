@@ -63,10 +63,14 @@ void main() {
     expect(find.text('Free'), findsNWidgets(3));
     expect(await h.api.activeOrders(), isEmpty);
 
-    // The order appears with its first item.
+    // The order only exists once the KOT is sent.
     await tester.tap(find.text('T1'));
     await h.settle(tester);
     await tester.tap(menuItem('Tea'));
+    await h.settle(tester);
+    expect(find.textContaining('New order'), findsOneWidget);
+    expect(await h.api.activeOrders(), isEmpty);
+    await tester.tap(find.byKey(const Key('send-kot')));
     await h.settle(tester);
     expect(find.textContaining('Order 1'), findsOneWidget);
     expect(await h.api.activeOrders(), hasLength(1));
@@ -82,18 +86,52 @@ void main() {
     await h.settle(tester);
     await tester.tap(menuItem('Tea'));
     await h.settle(tester);
-    expect(await h.api.activeOrders(), hasLength(1));
 
     await tester.tap(find.byIcon(Icons.remove_circle_outline));
     await h.settle(tester);
+    // nothing left unsent, so leaving does not ask anything
     await tester.pageBack();
     await h.settle(tester);
+    expect(find.text('Discard changes?'), findsNothing);
 
     expect(find.text('Free'), findsNWidgets(3)); // legend + both tables
     final left = await h.api.activeOrders();
     expect(left.where((o) => o.liveItems.isEmpty), isEmpty);
     await h.dispose(tester);
   });
+
+  testWidgets(
+    'leaving with unsent items asks, and discarding leaves no order',
+    (tester) async {
+      final h = await Harness.create(tester);
+      await h.pump(tester, const TablesScreen());
+      await tester.tap(find.text('T1'));
+      await h.settle(tester);
+      await tester.tap(menuItem('Tea'));
+      await h.settle(tester);
+
+      await tester.pageBack();
+      await h.settle(tester);
+      expect(find.text('Discard changes?'), findsOneWidget);
+
+      // Keep editing: stays on the order with the item still there.
+      await tester.tap(find.text('Keep editing'));
+      await h.settle(tester);
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.textContaining('New order'), findsOneWidget);
+
+      // Discard: back on the tables, nothing was created.
+      await tester.pageBack();
+      await h.settle(tester);
+      await tester.tap(find.text('Discard'));
+      await h.settle(tester);
+      expect(find.text('Tables'), findsWidgets);
+      expect(find.text('Free'), findsNWidgets(3));
+      expect(await h.api.activeOrders(), isEmpty);
+      expect(await h.api.recentOrders(), isEmpty);
+      await h.dispose(tester);
+    },
+  );
 
   testWidgets('quick customer: name, phone and place from the order', (
     tester,
@@ -210,6 +248,8 @@ void main() {
     await h.settle(tester);
     await tester.tap(menuItem('Tea'));
     await h.settle(tester);
+    await tester.tap(find.byKey(const Key('send-kot')));
+    await h.settle(tester);
     await tester.pageBack();
     await h.settle(tester);
 
@@ -221,6 +261,8 @@ void main() {
     await h.settle(tester);
     expect(find.textContaining('New order'), findsOneWidget);
     await tester.tap(menuItem('Biryani'));
+    await h.settle(tester);
+    await tester.tap(find.byKey(const Key('send-kot')));
     await h.settle(tester);
     expect(await h.api.activeOrders(), hasLength(2));
 

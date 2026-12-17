@@ -74,11 +74,18 @@ void main() {
     });
 
     test('order numbers restart each business day', () async {
-      final a = await dineIn(tableA);
-      final b = await dineIn(tableA);
+      Future<Order> sent(String table) async {
+        final o = await dineIn(table);
+        await orders.addItem(o.id, tea);
+        await orders.sendKot(o.id);
+        return (await orders.getOrder(o.id))!;
+      }
+
+      final a = await sent(tableA);
+      final b = await sent(tableA);
       expect([a.orderNo, b.orderNo], [1, 2]);
       now = now.add(const Duration(days: 1));
-      final c = await dineIn(tableA);
+      final c = await sent(tableA);
       expect(c.orderNo, 1);
       expect(c.businessDate, '2027-01-11');
     });
@@ -429,15 +436,20 @@ void main() {
       final b = await dineIn(tableB);
       await orders.addItem(a.id, tea);
       await orders.addItem(b.id, tea);
+      // Nothing is sent yet, so the table still shows free.
+      expect(
+        (await orders.tableStates()).firstWhere((s) => s.table.id == tableB),
+        isA<TableState>().having((s) => s.orderIds, 'orders', isEmpty),
+      );
+      await orders.sendKot(a.id);
+      await orders.sendKot(b.id);
       var state = (await orders.tableStates()).firstWhere(
         (s) => s.table.id == tableB,
       );
       expect(state.orderIds, hasLength(2));
       expect(state.status, 'occupied');
       expect(state.runningTotal, const Money.fromRupees(30));
-      await orders.sendKot(a.id);
       await orders.bill(a.id);
-      await orders.sendKot(b.id);
       await orders.bill(b.id);
       state = (await orders.tableStates()).firstWhere(
         (s) => s.table.id == tableB,
@@ -575,7 +587,8 @@ void main() {
       expect(state.orderIds, isEmpty); // shows free straight away
 
       expect(await orders.discardEmptyOrders(orderId: o.id), 1);
-      expect((await orders.getOrder(o.id))!.status, 'voided');
+      // never sent, so it is removed outright: no void, no number used
+      expect(await orders.getOrder(o.id), isNull);
       // A fresh order on that table works and is a different order.
       final again = await dineIn(tableA);
       expect(again.id, isNot(o.id));
@@ -583,6 +596,37 @@ void main() {
         (s) => s.table.id == tableA,
       );
       expect(state.orderIds, isEmpty); // still empty, still free
+    });
+
+    test(
+      'a draft has no number, is invisible, and discarding leaves no trace',
+      () async {
+        final o = await dineIn(tableA);
+        expect(o.orderNo, 0);
+        await orders.addItem(o.id, tea);
+        expect(await orders.activeOrders(), isEmpty);
+        expect(await orders.orders(), isEmpty);
+
+        // the waiter removes the item and leaves
+        final item = (await orders.itemsOf(o.id)).single;
+        await orders.setQuantity(item.id, 0);
+        expect(await orders.discardEmptyOrders(orderId: o.id), 1);
+        expect(await orders.orders(), isEmpty);
+
+        // the next real order is number 1: nothing was used up
+        final next = await dineIn(tableA);
+        await orders.addItem(next.id, tea);
+        await orders.sendKot(next.id);
+        expect((await orders.getOrder(next.id))!.orderNo, 1);
+      },
+    );
+
+    test('stale drafts are cleared out after a day', () async {
+      final o = await dineIn(tableA);
+      await orders.addItem(o.id, tea);
+      now = now.add(const Duration(days: 2));
+      await dineIn(tableB); // opening an order tidies old drafts
+      expect(await orders.getOrder(o.id), isNull);
     });
 
     test('an order the kitchen was told about is never discarded', () async {

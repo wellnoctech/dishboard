@@ -80,6 +80,7 @@ void main() {
         pricePaise: 1500,
       );
       await rt.hub.orders.addItem(o.id, item.id);
+      await rt.hub.orders.sendKot(o.id);
       expect(await service.installBlockers(), isNotEmpty);
     });
   });
