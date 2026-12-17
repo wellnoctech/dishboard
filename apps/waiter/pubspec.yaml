@@ -1,7 +1,7 @@
 name: dishboard_waiter
 description: "DishBoard waiter app: take orders and send KOTs from a phone."
 publish_to: none
-version: 0.1.4+1
+version: 0.1.5+1
 resolution: workspace
 
 environment:
