@@ -32,8 +32,7 @@ Future<void> main() async {
   final tables = await hub.catalog.tables();
   final items = await hub.catalog.items();
   String t(String name) => tables.firstWhere((x) => x.name == name).id;
-  String item(String name) =>
-      items.firstWhere((i) => i.name.contains(name)).id;
+  String item(String name) => items.firstWhere((i) => i.name.contains(name)).id;
 
   Future<void> order(
     String table,
