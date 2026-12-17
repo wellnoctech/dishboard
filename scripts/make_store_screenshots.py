@@ -8,7 +8,7 @@ import sys, os
 from PIL import Image, ImageDraw, ImageFont
 
 TEAL = (0, 105, 92)
-W, H = 1242, 2400
+W, H = 1350, 2400
 SHOTS = [
     ("05_all.png", "See every table at a glance", "Free, running and billed tables, by floor"),
     ("06_order.png", "Add items in a few taps", "Search the menu, in English and Malayalam"),
@@ -33,8 +33,8 @@ def main(raw, out):
     for i, (fn, title, sub) in enumerate(SHOTS, 1):
         im = Image.open(os.path.join(raw, fn)).convert("RGB")
         im = im.crop((4, 4, im.width - 4, im.height - 4))
-        scale = 880 / im.width
-        im = im.resize((880, round(im.height * scale)), Image.LANCZOS)
+        scale = 780 / im.width
+        im = im.resize((780, round(im.height * scale)), Image.LANCZOS)
         r = 56
         mask = Image.new("L", im.size, 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, *im.size), r, fill=255)
@@ -43,7 +43,7 @@ def main(raw, out):
         for fnt, text, y, col in [(font(82, True), title, 120, "white"), (font(44), sub, 235, (178, 223, 219))]:
             w = d.textlength(text, font=fnt)
             d.text(((W - w) / 2, y), text, font=fnt, fill=col)
-        x, y = (W - im.width) // 2, 360
+        x, y = (W - im.width) // 2, 340
         d.rounded_rectangle((x - 14, y - 14, x + im.width + 14, y + im.height + 14), r + 14, fill=(20, 30, 28))
         canvas.paste(im, (x, y), mask)
         canvas.save(os.path.join(out, f"{i:02d}.png"))
