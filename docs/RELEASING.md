@@ -62,3 +62,11 @@ Windows notes: the installer is per-user (no administrator prompt, so silent upd
 3. Inno Setup script and the tag-triggered workflow (`apps/counter/installer`, `.github/workflows/release.yml`). **Written, not yet run on GitHub.**
 4. Android signing and Play internal testing; then iOS TestFlight.
 5. Website and domain.
+
+
+## Release notes
+
+Before tagging, add a `## x.y.z` section at the top of `CHANGELOG.md` in plain
+words (what a restaurant owner would care about). The pipeline publishes that
+section as the GitHub release notes and as the "what's new" text in the
+counter's App updates screen. With no section it falls back to the tag message.
