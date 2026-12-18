@@ -648,6 +648,105 @@ void main() {
     });
   });
 
+  group('one bill never carries another', () {
+    Future<Order> sent(String table, Map<String, int> lines) async {
+      final o = await dineIn(table);
+      for (final e in lines.entries) {
+        await orders.addItem(o.id, e.key, quantity: e.value);
+      }
+      await orders.sendKot(o.id);
+      return o;
+    }
+
+    Map<String, Object?> snap(Order o) =>
+        jsonDecode(o.billSnapshot!) as Map<String, Object?>;
+
+    test('a paid table starts the next guests from zero', () async {
+      final first = await sent(tableB, {biryani: 2, tea: 1}); // 375
+      await orders.pay(first.id, [
+        PaymentInput(PaymentMethod.cash, Money(37500)),
+      ]);
+      var state = (await orders.tableStates()).firstWhere(
+        (s) => s.table.id == tableB,
+      );
+      expect(state.orderIds, isEmpty);
+      expect(state.runningTotal, Money.zero);
+
+      final second = await sent(tableB, {tea: 2}); // 30
+      expect(second.id, isNot(first.id));
+      final billed = await orders.bill(second.id);
+      expect(snap(billed)['grandTotal'], 3000);
+      expect(await orders.itemsOf(second.id), hasLength(1));
+      expect((await orders.totals(second.id)).grandTotal, Money(3000));
+      // and the first bill is untouched
+      expect(snap((await orders.getOrder(first.id))!)['grandTotal'], 37500);
+      state = (await orders.tableStates()).firstWhere(
+        (s) => s.table.id == tableB,
+      );
+      expect(state.runningTotal, Money(3000));
+    });
+
+    test('the printed bill holds only its own order', () async {
+      final a = await sent(tableB, {biryani: 1});
+      await orders.pay(a.id, [PaymentInput(PaymentMethod.cash, Money(18000))]);
+      final b = await sent(tableB, {juice: 1});
+      await orders.bill(b.id);
+      final jobs = (await db.select(db.printJobs).get())
+          .where((j) => j.kind == 'bill' && j.refId == b.id)
+          .toList();
+      expect(jobs, hasLength(1));
+      final lines = (jsonDecode(jobs.single.payload) as Map)['items'] as List;
+      expect(
+        lines.map((l) => (l as Map)['name']),
+        isNot(contains('Chicken Biryani')),
+      );
+    });
+
+    test(
+      'an unpaid billed table keeps its bill: new guests add to it',
+      () async {
+        // This is how the old bill can seem to "add up": the first guests were
+        // billed but never paid, so the table still has their order.
+        final first = await sent(tableB, {biryani: 1}); // 180
+        await orders.bill(first.id);
+        final state = (await orders.tableStates()).firstWhere(
+          (s) => s.table.id == tableB,
+        );
+        expect(state.orderIds, [
+          first.id,
+        ]); // tapping the table opens THIS order
+        expect(state.billed, isTrue);
+        await orders.reopen(first.id);
+        await orders.addItem(first.id, tea);
+        await orders.sendKot(first.id);
+        expect((await orders.totals(first.id)).grandTotal, Money(19500));
+      },
+    );
+
+    test('two bills on one table show a combined running total', () async {
+      final a = await sent(tableB, {tea: 1});
+      final b = await sent(tableB, {tea: 2});
+      final state = (await orders.tableStates()).firstWhere(
+        (s) => s.table.id == tableB,
+      );
+      expect(state.orderIds, hasLength(2));
+      expect(state.runningTotal, Money(4500));
+      expect((await orders.totals(a.id)).grandTotal, Money(1500));
+      expect((await orders.totals(b.id)).grandTotal, Money(3000));
+    });
+
+    test('takeaway orders never share items', () async {
+      final a = await orders.openOrder(type: OrderType.takeaway);
+      await orders.addItem(a.id, tea);
+      await orders.sendKot(a.id);
+      final b = await orders.openOrder(type: OrderType.takeaway);
+      await orders.addItem(b.id, juice);
+      await orders.sendKot(b.id);
+      expect(await orders.itemsOf(a.id), hasLength(1));
+      expect(await orders.itemsOf(b.id), hasLength(1));
+    });
+  });
+
   test('printer ids exist', () {
     expect(kitchenPrinter, isNotEmpty);
     expect(billPrinter, isNotEmpty);

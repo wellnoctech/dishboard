@@ -1,1 +1,84 @@
-<!doctype html><meta charset="utf-8"><title>DishBoard</title><h1>DishBoard</h1><p><a href="privacy/">Privacy policy</a></p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download DishBoard</title>
+<style>
+  :root { --brand: #00695c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1b1b1b; background: #f4f7f6; }
+  main { max-width: 760px; margin: 0 auto; padding: 2.5rem 1rem 3rem; }
+  h1 { color: var(--brand); margin: 0 0 .25rem; font-size: 2rem; }
+  .lead { color: #555; margin: 0 0 2rem; }
+  .cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+  .card { background: #fff; border-radius: 14px; padding: 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .card h2 { margin: 0 0 .25rem; font-size: 1.2rem; }
+  .card p { margin: 0 0 1rem; color: #555; font-size: .92rem; }
+  a.btn { display: block; text-align: center; background: var(--brand); color: #fff; text-decoration: none;
+          font-weight: 600; padding: .85rem 1rem; border-radius: 10px; }
+  a.btn:hover { background: #004d40; }
+  .ver { font-size: .85rem; color: #666; margin-top: .6rem; text-align: center; }
+  details { margin-top: 2rem; background: #fff; border-radius: 14px; padding: 1rem 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  summary { cursor: pointer; font-weight: 600; }
+  ol { padding-left: 1.2rem; }
+  footer { margin-top: 2rem; font-size: .85rem; color: #666; }
+  footer a { color: var(--brand); }
+</style>
+</head>
+<body>
+<main>
+  <h1>DishBoard</h1>
+  <p class="lead">Restaurant counter and waiter apps. Download the latest version below.</p>
+
+  <div class="cards">
+    <section class="card">
+      <h2>Counter for Windows</h2>
+      <p>Install on the billing computer.</p>
+      <a class="btn" id="win" href="https://github.com/wellnoctech/dishboard/releases/latest/download/DishBoard-Setup.exe">Download for Windows</a>
+      <div class="ver" data-ver>Latest version</div>
+    </section>
+    <section class="card">
+      <h2>Waiter for Android</h2>
+      <p>Install on the waiters' phones.</p>
+      <a class="btn" id="apk" href="https://github.com/wellnoctech/dishboard/releases/latest/download/DishBoard-Waiter.apk">Download for Android</a>
+      <div class="ver" data-ver>Latest version</div>
+    </section>
+  </div>
+
+  <details>
+    <summary>How to install on Android</summary>
+    <ol>
+      <li>Open this page on the phone and tap <b>Download for Android</b>.</li>
+      <li>Tap the downloaded file. If asked, allow installs from your browser or Files app.</li>
+      <li>Tap <b>Install</b>, then open <b>DishBoard Waiter</b>.</li>
+    </ol>
+  </details>
+  <details>
+    <summary>How to install on Windows</summary>
+    <ol>
+      <li>Download and run <b>DishBoard-Setup.exe</b>.</li>
+      <li>If Windows shows "protected your PC", choose <b>More info</b>, then <b>Run anyway</b>.</li>
+      <li>Later updates: Back Office, then App updates.</li>
+    </ol>
+  </details>
+
+  <footer>
+    <a href="https://github.com/wellnoctech/dishboard/releases">All versions and release notes</a> ·
+    <a href="privacy/">Privacy policy</a>
+  </footer>
+</main>
+<script>
+  // Show the current version number; the buttons work without this.
+  fetch('https://api.github.com/repos/wellnoctech/dishboard/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (rel) {
+      if (!rel || !rel.tag_name) return;
+      document.querySelectorAll('[data-ver]').forEach(function (el) {
+        el.textContent = 'Version ' + rel.tag_name.replace(/^v/, '');
+      });
+    })
+    .catch(function () {});
+</script>
+</body>
+</html>

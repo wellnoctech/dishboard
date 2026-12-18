@@ -70,3 +70,9 @@ Before tagging, add a `## x.y.z` section at the top of `CHANGELOG.md` in plain
 words (what a restaurant owner would care about). The pipeline publishes that
 section as the GitHub release notes and as the "what's new" text in the
 counter's App updates screen. With no section it falls back to the tag message.
+
+## Download page
+
+`docs/index.html` is the public download page (GitHub Pages, https://wellnoctech.github.io/dishboard/). Its buttons use
+`releases/latest/download/DishBoard-Setup.exe` and `DishBoard-Waiter.apk`: the release workflow adds these fixed-name
+copies to every release, so the page never needs editing. They exist from the first release made after this was added.
